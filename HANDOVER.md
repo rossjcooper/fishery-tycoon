@@ -68,7 +68,8 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
   - **Prices:** what anglers expect to pay, demand bars, and peak pricing (+0% to +50%) for summer and weekends.
   - **Bookings:** a 10-day calendar that scrolls on its own, with a pinned peg column.
   - **Finance:** a ledger split by category and by season.
-  - **Reviews:** star ratings plus generated comments.
+  - **Reviews:** star ratings plus generated comments. Scored in `Sim.depart`: a blank is never below 2 stars (winter blanks and good value can lift it to 3). Value is `fair price / ticket price`: under 0.85 costs stars, 1.1+ adds a bit, 1.25+ more, 1.5+ most ("Bargain ticket" comments).
+  - **Cheap prices:** `priceFactor` = (fair/price)^1.8, capped at 2.6 (was 1.6), so tickets well under the fair price bring in noticeably more bookings and walk-ins as well as better reviews. The Prices tab labels these "Cheap" and "Very cheap". Sim (tend, 2 years): prices ×0.6 gives about 500 visits a year and reputation in the high 70s; default prices give about 320–385 visits and reputation around 55–70 but more money; prices ×1.4 give about 180 visits and reputation around 25.
 - **Inbox badge and notifications:** the badge shows a number only for actionable items (booking requests). If there are only unread messages it shows a plain orange dot. Every message has an × to dismiss it, and there's a Dismiss all link. `assets/notification.mp3` (embedded as `NOTIFY_MP3`, played by `Snd.notify()`) plays when a new booking request arrives or an important message lands (kinds in `IMPORTANT`: hunger, fence, otter, oxygen, poach), at most once every 1.5 seconds.
 - **Inbox:** booking requests, which expire after about 36 game hours or before the start date. An unanswered request is cancelled, and 70% of those anglers leave a 1 or 2 star review.
   - A receptionist (£25 a day) auto-accepts requests, and quits when money reaches £0 or below.
