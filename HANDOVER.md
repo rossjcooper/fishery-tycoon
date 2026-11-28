@@ -71,6 +71,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
   - A receptionist (£25 a day) auto-accepts requests, and quits when money reaches £0 or below.
   - Messages include cancellations, no-shows, hunger warnings and incidents.
 - **Reputation:** 0 to 100, shown as stars. It's driven by catches, value for money, blanks, missed requests and threats, and expectations rise as reputation does. It boosts demand and what anglers expect to pay.
+- **Open/Closed status:** a pill next to the lake name in the header shows Open or Closed (tap it to open the Lake screen). The lake is closed while it's being netted or when the player closes it from the top of the Lake screen (`Sim.shut()`/`Sim.reopen()`, saved as `s.shut`). Closing sends anglers on the bank home with a refund (−1 reputation each), stops new booking requests and walk-ins, and cancels each booking that comes due while it's still closed (−0.5 reputation each). The Lake screen warns about all of this before closing.
 - **Lake screen:**
   - **Water:** dissolved oxygen is simulated hourly (saturation, algae, respiration, wind, aerators), with a 48-hour graph.
     - Below 4 mg/L the carp stop feeding; below 2.5 they die, the biggest first.

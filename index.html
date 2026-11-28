@@ -89,7 +89,10 @@ button:disabled{opacity:.45;cursor:default}
 .gfig{position:relative;height:170px;background:var(--panel2);border-radius:12px}.gfig svg{position:absolute;inset:0;width:100%;height:100%}
 .tt{display:flex;align-items:center;gap:10px;margin-bottom:8px}.tt h2{flex:1;margin:0;font:700 30px/1.05 "Baloo 2",sans-serif;overflow-wrap:anywhere}
 .rn{display:flex;gap:8px;margin-bottom:10px}.rn input{flex:1;min-width:0;font:600 16px Inter,sans-serif;padding:0 12px;min-height:44px;border-radius:12px;border:2px solid var(--acc);background:#0f1c14;color:var(--ink);-webkit-user-select:text;user-select:text}
-.hl,.hr{display:grid;gap:8px;align-content:start}.hr{justify-items:end;text-align:right}
+.hl,.hr{display:grid;gap:8px;align-content:start}
+.nrow{display:flex;align-items:center;gap:8px;min-width:0}.nrow .name{min-width:0}
+.ost{flex:none;min-height:24px;min-width:0;padding:0 9px;border-radius:999px;font:700 12px/24px Inter,sans-serif;letter-spacing:.3px;text-transform:uppercase;background:rgba(127,211,107,.18);color:#8be07a}
+.ost.shut{background:rgba(255,107,91,.2);color:#ff7b6b}.hr{justify-items:end;text-align:right}
 .wx{display:flex;align-items:center;gap:3px}.wx svg{flex:none;display:block}.wx span{margin-left:4px}.wx b{font:700 17px/1 "Baloo 2",sans-serif}.wx small{font-size:11px}
 .rl{display:grid;gap:6px}.rr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:10px 12px}
 .rr .k{font:700 16px "Baloo 2",sans-serif;color:var(--muted)}.rr b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rr span{font-size:13px;color:var(--muted)}.rr .w{font:700 18px/1.1 "Baloo 2",sans-serif;white-space:nowrap;text-align:right;color:var(--ink)}
@@ -127,7 +130,7 @@ button:disabled{opacity:.45;cursor:default}
 <canvas id="map" aria-label="Isometric map of Willow Pond"></canvas>
 <header class="hud">
   <div class="hl">
-    <button class="name" id="lakeName" aria-label="Rename lake"><span id="lakeTxt">Willow Pond</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11 2l3 3-8 8H3v-3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <div class="nrow"><button class="name" id="lakeName" aria-label="Rename lake"><span id="lakeTxt">Willow Pond</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11 2l3 3-8 8H3v-3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button><button class="ost" id="openSt" aria-label="Lake status">Open</button></div>
     <div class="stat wx" id="wx" role="img"></div>
   </div>
   <div class="hr">
@@ -296,6 +299,13 @@ const Sim={
   known(){return this.s.fish.filter(f=>f.seen)},
   now(){return this.s.day*24+Math.floor(this.s.min/60+1e-9)},
   isClosed(t=this.now()){const c=this.s.closed;return !!c&&t>=c.from&&t<c.until},
+  // Manual closure from the Lake screen: lasts until the player reopens.
+  isOpen(){return !this.isClosed()&&!this.s.shut},
+  shutPlan(){const s=this.s;return{anglers:s.anglers.slice(),refund:s.anglers.reduce((t,a)=>t+a.fee,0),bookings:s.bookings.filter(b=>b.day<=s.day+10)}},
+  shut(){const s=this.s;if(s.shut)return{ok:false,why:'The lake is already closed'};const P=this.shutPlan();
+    for(const a of P.anglers){this.pay(-a.fee,'tickets');s.rep=Math.max(0,s.rep-1)}s.anglers=[];s.shut={from:this.now()};
+    this.msg(`You closed the lake.${P.anglers.length?` ${P.anglers.length} angler${P.anglers.length>1?'s were':' was'} sent home and refunded ${money(P.refund)}.`:''} Bookings that fall while it's closed will be cancelled.`,'staff');return{ok:true,n:P.anglers.length}},
+  reopen(){const s=this.s;if(!s.shut)return{ok:false};s.shut=null;this.msg('You reopened the lake. Anglers can book and turn up again.','staff');return{ok:true}},
   span(q){const st=q.day*24+(q.hour??8);return[st,q.type==='day'?q.day*24+18:(q.day+NIGHTS[q.type])*24+9]},
   hitsClosure(q,c=this.s.closed){if(!c)return false;const [a,b]=this.span(q);return a<c.until&&b>c.from},
   netPlan(){const s=this.s,now=this.now(),c={from:now,until:now+NET.hours};
@@ -528,7 +538,7 @@ const Sim={
       const bad=r()<.7;this.msg(`${q.name}'s booking request wasn't answered in time and was cancelled.${bad?' They left a bad review.':''}`,'expired');
       if(bad){const pick=a=>a[r()*a.length|0];s.reviews.unshift({name:q.name,stars:r()<.6?1:2,text:pick(['Asked to book and never heard back. Went elsewhere.','Sent a booking request days ago. No reply. Poor.','Couldn\'t get an answer about a swim. Won\'t bother again.','Nobody replied to my booking. Shocking service.']),day:s.day,peg:q.peg,missed:true});if(s.reviews.length>30)s.reviews.pop()}
       s.rep=Math.max(0,s.rep-(bad?1.2:.2));this.yearStats().missed=(this.yearStats().missed||0)+1;ev.push({t:'expired',q,bad});return false});
-    if(h>=8&&h<=20)for(let D=s.day+1;D<=s.day+10;D++)for(const sw of s.swims){
+    if(h>=8&&h<=20&&!s.shut)for(let D=s.day+1;D<=s.day+10;D++)for(const sw of s.swims){
       const type=this.pickType(r,D);if(this.taken(sw.peg,D,type))continue;if(s.closed&&this.hitsClosure({day:D,type,hour:8}))continue;
       if(r()<this.baseDemand(D)*this.priceFactor(type,D)*.12/13){const q={id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:D,type,fee:this.priceOn(type,D),hour:8+(r()*4|0),value:this.fair(type,D)/Math.max(1,this.priceOn(type,D)),expires:Math.min(now+36,D*24)};
         if(s.autoAccept){s.bookings.push(q);delete q.expires;ev.push({t:'booked',b:q})}else{s.requests.push(q);ev.push({t:'request',q})}}
@@ -536,10 +546,11 @@ const Sim={
     for(const b of s.bookings.filter(b=>b.day===s.day&&b.hour===h)){
       if(this.anglerAt(b.peg)){if(h<16){b.hour++;continue}}
       s.bookings=s.bookings.filter(x=>x!==b);
+      if(s.shut){s.rep=Math.max(0,s.rep-.5);this.msg(`${b.name}'s booking on peg ${b.peg} was cancelled because the lake is closed.`,'cancel');ev.push({t:'shutCancel',b});continue}
       if(this.anglerAt(b.peg)||r()<(w.type==='Rain'||w.snowing?.15:.05)){ev.push({t:'noshow',b});this.yearStats().noshows++;this.msg(`${b.name} didn't turn up for peg ${b.peg}.`,'noshow');continue}
       this.arrive(b,now,ev);
     }
-    if(h>=7&&h<=11&&!this.isClosed(now))for(const sw of s.swims){
+    if(h>=7&&h<=11&&!this.isClosed(now)&&!s.shut)for(const sw of s.swims){
       if(this.anglerAt(sw.peg)||s.bookings.some(b=>b.peg===sw.peg&&b.day===s.day))continue;
       const type=r()<.7?'day':'h24';if(type==='h24'&&this.taken(sw.peg,s.day+1))continue;
       if(r()<this.baseDemand(s.day)*this.priceFactor(type,s.day)*.06*(w.type==='Rain'||w.snowing?.4:1))this.arrive({id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:s.day,type,fee:this.priceOn(type,s.day),value:this.fair(type,s.day)/Math.max(1,this.priceOn(type,s.day)),walkin:true},now,ev);
@@ -1166,7 +1177,7 @@ function hud(){
   const night=s.min<360||s.min>=1260,lying=(s.snow||0)>.3;
   setText('wx',`${wxIcon(wx,night)}${wx.frost>.15&&!wx.snowing?ICON.frost:''}${lying?ICON.lying:''}<span><b>${wx.air}°</b><small>Water ${wx.water}°</small></span>`);
   const lab=`${wx.label}${lying?', snow lying':''}. Air ${wx.air}°, water ${wx.water}°`;if($('wx').title!==lab){$('wx').title=lab;$('wx').setAttribute('aria-label',lab)}
-  setText('money',money(s.money));$('money').classList.toggle('neg',s.money<=0);setText('lakeTxt',esc(Sim.lakeName()));
+  setText('money',money(s.money));$('money').classList.toggle('neg',s.money<=0);setText('lakeTxt',esc(Sim.lakeName()));{const o=Sim.isOpen(),el=$('openSt'),t=o?'Open':'Closed';if(el.textContent!==t){el.textContent=t;el.classList.toggle('shut',!o)}el.title=o?'Open to anglers':Sim.isClosed()?'Closed for netting':'Closed by you'}
   document.querySelectorAll('#speed button').forEach(b=>b.classList.toggle('on',+b.dataset.sp===s.speed));
   $('bBuild').classList.toggle('on',mode==='build'||mode==='remove');
 }
@@ -1344,12 +1355,17 @@ $('inBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;cons
 $('bInbox').onclick=()=>{renderInbox();$('inbox').classList.add('open');$('inPanel').scrollTop=0;setTimeout(()=>{for(const m of Sim.s.inbox)m.read=true;badge()},600)};
 $('inClose').onclick=()=>{$('inbox').classList.remove('open');for(const m of Sim.s.inbox)m.read=true;badge()};
 $('inbox').onclick=e=>{if(e.target.id==='inbox')$('inClose').onclick()};
-let lakeTab='water';
+let lakeTab='water',shutArm=false;
 function doStatus(v){return v<2.5?['Critical','#ff6b5b']:v<4?['Danger','#f2a14e']:v<6?['Low','#f2d24e']:['Healthy','#7fd36b']}
 function lakeAlert(){const S=Sim.s;return S.water.do<4||S.otter.state!=='none'||S.fence.some(v=>v<FENCE_GAP)}
 function renderLake(){
   const S=Sim.s,b=$('lkBody'),w=Sim.weather(),W=S.water,tabs=[['water','Water'],['fence','Fence'],['sec','Security']];
-  let h=`<div class="seg" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${lakeTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+  let h='';{const net=Sim.isClosed();
+    if(net)h+=`<div class="tile" style="border:2px solid #f2c14e;margin-bottom:12px"><b style="color:#f2c14e">Closed for netting</b><span>The lake reopens at ${hourLabel(S.closed.until)}.</span></div>`;
+    else if(S.shut){const n=S.bookings.filter(b=>b.day<=S.day+10).length;h+=`<div class="tile" style="border:2px solid #ff6b5b;margin-bottom:12px"><b style="color:#ff7b6b">The lake is closed</b><span>No new booking requests or walk-ins. ${n?`${n} upcoming booking${n>1?'s':''} will be cancelled if the lake is still closed on the day.`:'There are no upcoming bookings.'}</span><button data-act="reopen" class="go" style="width:100%;margin-top:8px">Reopen the lake</button></div>`}
+    else if(shutArm){const P=Sim.shutPlan();h+=`<div class="tile" style="border:2px solid #ff6b5b;margin-bottom:12px"><b>Close the lake?</b><span>${P.anglers.length?`${P.anglers.length} angler${P.anglers.length>1?'s':''} on the bank will be sent home and refunded ${money(P.refund)}, which hurts your reputation. `:''}${P.bookings.length?`${P.bookings.length} upcoming booking${P.bookings.length>1?'s':''} will be cancelled if you're still closed on the day, and each cancellation costs some reputation. `:''}You won't get new booking requests or walk-ins until you reopen.</span><div class="row2" style="margin-top:8px"><button data-act="shutgo" class="danger">Close the lake</button><button data-act="shutno">Cancel</button></div></div>`}
+    else h+=`<div class="tile" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px"><span><b style="color:#8be07a">The lake is open</b><span>Anglers can book and turn up.</span></span><button data-act="shut" style="flex:none">Close</button></div>`}
+  h+=`<div class="seg" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${lakeTab===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(lakeTab==='water'){
     const [st,col]=doStatus(W.do),alg=W.algae<.3?'Low':W.algae<.55?'Moderate':W.algae<.8?'High':'Algae bloom';
     h+=`<div class="tile"><span>Dissolved oxygen</span><div class="do"><b>${W.do.toFixed(1)}</b><span>mg/L</span><span class="chip" style="background:${col}">${st}</span></div>
@@ -1383,6 +1399,10 @@ function drawDO(){const el=$('dofig');if(!el)return;const W=el.clientWidth,H=el.
     `<path d="${d.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="#7fc8ff" stroke-width="2.2" stroke-linejoin="round"/><text x="${L}" y="${H-6}" fill="#b8cbbd" font-size="11">48 hours ago</text><text x="${W-R}" y="${H-6}" text-anchor="end" fill="#b8cbbd" font-size="11">Now</text>`}
 $('lkBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,S=Sim.s;let r;
   if(a==='tab'){lakeTab=b.dataset.v;$('lkPanel').scrollTop=0}
+  else if(a==='shut')shutArm=true;
+  else if(a==='shutno')shutArm=false;
+  else if(a==='shutgo'){shutArm=false;r=Sim.shut();toast(r.ok?'The lake is closed':r.why)}
+  else if(a==='reopen'){shutArm=false;Sim.reopen();toast('The lake is open again')}
   else if(a==='buyAer'){r=Sim.buyAer();toast(r.ok?'Aerator fitted':r.why)}
   else if(a==='aerMode')S.aer.mode=b.dataset.v;
   else if(a==='rep'){r=Sim.repair(+b.dataset.v);toast(r.ok?`Fence repaired · ${money(r.c)}`:r.why)}
@@ -1391,7 +1411,7 @@ $('lkBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;cons
   else if(a==='bailiff'){S.sec.bailiff=b.dataset.v==='1';toast(S.sec.bailiff?`Bailiff hired · ${money(BAILIFF)} a day`:'Bailiff let go')}
   save();renderLake()};
 const lakeOpen=()=>$('lake').classList.contains('open');
-$('bLake').onclick=()=>{renderLake();$('lake').classList.add('open');$('lkPanel').scrollTop=0};
+$('bLake').onclick=$('openSt').onclick=()=>{shutArm=false;renderLake();$('lake').classList.add('open');$('lkPanel').scrollTop=0};
 $('lkClose').onclick=()=>$('lake').classList.remove('open');
 $('lake').onclick=e=>{if(e.target.id==='lake')$('lake').classList.remove('open')};
 let lastLakeR=0;
