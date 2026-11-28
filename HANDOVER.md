@@ -54,8 +54,10 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
   | Level | Cost | Growth | Spawning | Bites |
   |---|---|---|---|---|
   | None | Free | None | Fewer young fish | More |
-  | Light | £6 a day | Normal | Normal | Normal |
-  | Heavy | £15 a day | 1.3× | More young fish | Fewer |
+  | Light | £6 a day per 150lb of fish | Normal | Normal | Normal |
+  | Heavy | £15 a day per 150lb of fish | 1.3× | More young fish | Fewer |
+
+  Feed cost scales with `Sim.feedLb()`, the weight of carp plus non-predator shoals (pike and perch don't eat pellets), with a floor of 40% of the base price (`Sim.feedCost()`). A stocked lake pays about £800–900 a year more than the old flat rate.
 
   - Thirty days without food means starvation: carp lose weight and die. The inbox warns at 20 and 27 days.
 - **Anglers:**

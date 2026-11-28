@@ -290,6 +290,7 @@ const speedIcon=sp=>{const c=sp?'#8be07a':'#ff7b39',t=(x)=>`<path d="M${x} 3l${s
   return `<svg class="spd" viewBox="0 0 20 20" role="img" aria-label="${sp===0?'Paused':sp===1?'Playing':'Fast forward '+sp+'×'}">${body}</svg>`};
 const money=n=>(n<0?'−£':'£')+Math.abs(Math.round(n)).toLocaleString('en-GB');
 const fishName0=f=>f.name||`${VAR[f.var].n} no. ${f.id}`;
+const money2=n=>n%1?'£'+n.toFixed(2):money(n);
 const fmtLb=lb=>{let p=Math.floor(lb),o=Math.round((lb-p)*16);if(o===16){p++;o=0}return p?`${p}lb ${o}oz`:`${o}oz`};
 const tempF=T=>T<8?0:T<22?(T-8)/14:T<=26?1:Math.max(0,1-(T-26)/6);
 
@@ -366,7 +367,7 @@ const Sim={
   },
   daily(ev){
     const s=this.s,c=this.cond(),fd=FEED[s.feed],r=rng(s.seed+s.day*31+7),d=this.date();
-    this.pay(-fd.cost,'feed');if(s.autoAccept)this.pay(-RECEPTION,'staff');
+    this.pay(-this.feedCost(),'feed');if(s.autoAccept)this.pay(-RECEPTION,'staff');
     if(s.autoAccept&&s.money<=0){s.autoAccept=false;this.msg("Your receptionist has quit because the fishery couldn't pay their wages. Booking requests need answering yourself again.",'staff');ev.push({t:'quit'})}
     this.lakeDaily(ev,d);
     s.unfed=s.feed===0?(s.unfed||0)+1:0;const starving=s.unfed>=STARVE;
@@ -411,6 +412,9 @@ const Sim={
   shoalSpawn(c,r,fd){const s=this.s;
     for(const sp in SPECIES){const S=SPECIES[sp];if(!S.fec)continue;const ad=s.shoals.filter(g=>g.sp===sp&&g.lb>=S.adult).reduce((a,g)=>a+g.n,0);if(ad<2)continue;
       const n=Math.min(150,Math.round(ad*S.fec*(.5+r())*Math.max(0,c.dens-.3)*(S.eat?1:fd.spawn)));if(n>0)this.addShoal(sp,n,.03+r()*.03,r,false)}},
+  // Daily feed bill scales with the weight of fish eating pellets (pike and perch hunt instead). FEED[i].cost is the price for 150lb of fish.
+  feedLb(){const s=this.s;return s.fish.reduce((a,f)=>a+f.lb,0)+s.shoals.reduce((a,g)=>a+(SPECIES[g.sp].eat?0:g.n*g.lb),0)},
+  feedCost(i=this.s.feed){const c=FEED[i].cost;return c?Math.round(Math.max(c*.4,c*this.feedLb()/150)*2)/2:0},
   shoalTotals(seen){const o={};for(const g of this.s.shoals){const v=seen?g.seen:g;if(!v)continue;const t=o[g.sp]??={n:0,lb:0,big:0};t.n+=v.n;t.lb+=v.n*v.lb;t.big=Math.max(t.big,v.lb)}return o},
   buy(id){
     const s=this.s,p=PACKS.find(x=>x.id===id);if(!p)return{ok:false,why:'Unknown pack'};
@@ -1460,7 +1464,7 @@ ${P.anglers.length||P.bookings.length||P.requests.length?`<ul class="note" style
 <div class="row2" style="margin-top:8px"><button data-act="netgo" class="danger" ${s.money<NET.cost?'disabled':''}>${s.money<NET.cost?'Not enough money':`Net the lake · ${money(NET.cost)}`}</button><button data-act="netcancel">Cancel</button></div>`
 :`<b style="font-size:17px">${netWhen}</b><span>You only know about carp you've stocked or that anglers have caught. Netting gives you a snapshot of every carp in the lake. It costs ${money(NET.cost)} and closes the lake for ${NET.hours} hours, cancelling any bookings in that time.</span><button data-act="net" class="go" style="margin-top:8px;width:100%" ${s.money<NET.cost?'disabled':''}>Net the lake · ${money(NET.cost)}</button>`}</div>
 <h4>Stocking level</h4><div class="tile"><b style="color:${st[1]}">${st[0]}</b><div class="meter"><i style="width:${Math.min(100,kratio/1.1*100).toFixed(0)}%;background:${st[1]}"></i></div><span>${kn.length||sot.length?`About ${Math.round(kbio/LAKE.acres)} lb per acre from the fish you know about${obio?` (${Math.round(cbio)} lb of carp, ${Math.round(obio)} lb of other species)`:''}.`:'You need to know what is in the lake to judge this.'} More fish means more bites, but crowded fish grow slowly and can get ill. Feeding raises how much the lake can hold.</span></div>
-<h4>Feeding programme</h4>${seg('feed',s.feed,FEED.map((f,i)=>[i,`${f.n}${f.cost?' · £'+f.cost+'/day':''}`]))}
+<h4>Feeding programme</h4>${seg('feed',s.feed,FEED.map((f,i)=>[i,`${f.n}${f.cost?' · '+money2(Sim.feedCost(i))+'/day':''}`]))}<p class="note" style="margin-top:6px">Feed costs go up with the weight of fish in the lake (about ${Math.round(Sim.feedLb())} lb eating pellets now). Pike and perch hunt, so they don't add to it.</p>
 <div class="tiles" style="margin-top:8px">${FEED.map((f,i)=>`<div class="tile" style="${s.feed===i?'outline:2px solid var(--acc)':''}"><b style="font-size:17px">${f.n}</b><span>${i===0?'No growth, fewer young fish, but carp bite more. Fish start dying after '+STARVE+' days unfed.':i===1?'Steady growth, normal spawning and bites.':'Fastest growth and most young fish, but full carp bite less.'}</span></div>`).join('')}</div>
 ${s.feed===0?`<div class="tile" style="margin-top:8px;border:2px solid ${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}"><b style="color:${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}">${(s.unfed||0)>=STARVE?'Starving':`${Math.max(0,STARVE-(s.unfed||0))} days until starving`}</b><span>Unfed for ${s.unfed||0} day${s.unfed===1?'':'s'}.</span></div>`:''}
 <p class="note" style="margin-top:6px">Carp only grow when the water is above 8°, so they put on weight from spring to autumn.</p>
