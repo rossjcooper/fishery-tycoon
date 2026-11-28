@@ -525,17 +525,20 @@ const Sim={
     if(r()<.012){const i=r()*16|0;s.fence[i]=Math.max(0,s.fence[i]-45);this.incident(`A tree came down on the fence at ${this.segName(i)}.`,'fence');ev.push({t:'tree',i})}
     if(s.sec.bailiff)this.pay(-BAILIFF,'staff');
   },
+  // Oxygen the fish use each hour at 20°C (mg/L): breathing scales with lb per acre, and leftover pellets rot on the bottom.
+  o2Use(c=this.cond()){return c.per/400*.35+this.s.feed*.025},
   oxygen(h,w,ev){
     const s=this.s,W=s.water,T=w.water,sat=satDO(T),A=W.algae,c=this.cond(),f=Math.pow(1.07,T-20);
     const auto=W.do<6||((h<8||h>=20)&&T>18);s.aer.on=s.aer.n>0&&(s.aer.mode==='on'||(s.aer.mode==='auto'&&auto));
     if(s.aer.on)this.pay(-AER.run*s.aer.n,'power');
     const light=h>=7&&h<=19?Math.sin(Math.PI*(h-6)/14)*(w.type==='Sunny'?1:w.type==='Cloudy'||w.type==='Fog'?.45:.3):0;
     const k=.06+w.wind*.25+(s.aer.on?.12*s.aer.n:0);
-    W.do=Math.max(.3,Math.min(sat*1.5,W.do+A*1.1*light-((.12+A*.55)*f+c.per/600*.25*f)+(sat-W.do)*k));
+    W.do=Math.max(.3,Math.min(sat*1.5,W.do+A*1.1*light-((.12+A*.55)*f+this.o2Use(c)*f)+(sat-W.do)*k));
     W.low=Math.min(W.low,W.do);W.hist.push(+W.do.toFixed(2));if(W.hist.length>48)W.hist.shift();
     if(W.do<5&&W.alert<1&&T>16){W.alert=1;this.incident(`Oxygen is falling overnight (${W.do.toFixed(1)} mg/L). Hot, still weather and algae use it up. Aerators will help.`,'oxygen');ev.push({t:'o2',lvl:1})}
     if(W.do<4&&W.alert<2){W.alert=2;this.incident(`Oxygen is low (${W.do.toFixed(1)} mg/L). The carp are gasping at the surface and have stopped feeding.`,'oxygen');ev.push({t:'o2',lvl:2})}
     if(W.do<2.5){const r=rng(s.seed+s.day*24+h);let dead=[];s.fish=s.fish.filter(fi=>{if(r()<(2.5-W.do)*.02*(.5+fi.lb/30)){dead.push(fi);return false}return true});
+      for(const g of s.shoals){let k=0;for(let i=0;i<g.n;i++)if(r()<(2.5-W.do)*.02*(.5+g.lb/30))k++;g.n-=k}s.shoals=s.shoals.filter(g=>g.n>0);
       if(dead.length){W.dead=(W.dead||[]).concat(dead.map(x=>({name:fishName0(x),lb:x.lb})));ev.push({t:'o2dead',n:dead.length})}}
     if(h===9){if(W.dead&&W.dead.length){const big=W.dead.reduce((a,b)=>b.lb>a.lb?b:a);this.incident(`${W.dead.length} carp died overnight from lack of oxygen, including ${big.name} (${fmtLb(big.lb)}).`,'oxygen');s.rep=Math.max(0,s.rep-Math.min(8,W.dead.length*.8));W.dead=[]}
       if(W.do>6)W.alert=0}
@@ -1577,11 +1580,11 @@ function renderLake(){
     const [st,col]=doStatus(W.do),alg=W.algae<.3?'Low':W.algae<.55?'Moderate':W.algae<.8?'High':'Algae bloom';
     h+=`<div class="tile"><span>Dissolved oxygen</span><div class="do"><b>${W.do.toFixed(1)}</b><span>mg/L</span><span class="chip" style="background:${col}">${st}</span></div>
       <div class="scale"><i style="left:calc(${Math.min(100,W.do/12*100).toFixed(1)}% - 2px)"></i></div><div class="sl"><span>0</span><span>2.5 fish die</span><span>4 stress</span><span>6</span><span>12</span></div></div>
-    <div class="tiles" style="margin-top:8px"><div class="tile"><b>${w.water}°</b><span>Water${w.heat>2?' · heatwave':''}</span></div><div class="tile"><b>${Math.min(...W.hist.slice(-24),W.do).toFixed(1)}</b><span>Lowest in the last 24 hours</span></div><div class="tile"><b>${alg}</b><span>Algae</span></div><div class="tile"><b>${w.wind>.6?'Windy':w.wind>.3?'Breezy':'Still'}</b><span>Wind mixes in oxygen</span></div></div>
+    <div class="tiles" style="margin-top:8px"><div class="tile"><b>${w.water}°</b><span>Water${w.heat>2?' · heatwave':''}</span></div><div class="tile"><b>${Math.min(...W.hist.slice(-24),W.do).toFixed(1)}</b><span>Lowest in the last 24 hours</span></div><div class="tile"><b>${alg}</b><span>Algae</span></div><div class="tile"><b>${w.wind>.6?'Windy':w.wind>.3?'Breezy':'Still'}</b><span>Wind mixes in oxygen</span></div>${(()=>{const c=Sim.cond(),u=Sim.o2Use(c),l=u<.12?['Low','#8be07a']:u<.22?['Moderate','#f2c14e']:['High','#ff7a66'];return `<div class="tile"><b style="color:${l[1]}">${l[0]}</b><span>Oxygen used by fish · ${Math.round(c.per)} lb per acre${S.feed?`, ${FEED[S.feed].n.toLowerCase()} feeding`:''}</span></div>`})()}</div>
     <h4>Last 48 hours</h4><div class="gfig" style="height:150px"><svg id="dofig"></svg></div>
-    <h4>Aerators</h4><div class="tile"><b>${S.aer.n} fitted${S.aer.n?` · ${S.aer.on?'running':'off'}`:''}</b><span>Aerators push oxygen into the water. Auto runs them at night in warm weather and whenever oxygen drops below 6. Each costs ${money(AER.run)} an hour while running.</span>
+    <h4>Aerators</h4><div class="tile"><b>${S.aer.n} fitted${S.aer.n?` · ${S.aer.on?'running':'off'}`:''}</b><span>Aerators push oxygen into the water. Auto runs them at night in warm weather and whenever oxygen drops below 6. Each costs ${AER.run<1?Math.round(AER.run*100)+"p":money(AER.run)} an hour while running.</span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button data-act="placeAer" class="go">Place an aerator · ${money(AER.cost)}</button>${S.aer.n?seg('aerMode',S.aer.mode,[['off','Off'],['auto','Auto'],['on','On']]):''}</div></div>
-    <p class="note" style="margin-top:10px">Oxygen drops overnight and is lowest just before dawn. Heatwaves, still air, algae blooms and lots of fish make it worse. Heavy feeding also feeds the algae. Below 4 the carp stop feeding and below 2.5 they start to die, the biggest first.</p>`;
+    <p class="note" style="margin-top:10px">Oxygen drops overnight and is lowest just before dawn. Heatwaves, still air and algae blooms make it worse, and so does a heavily stocked lake: every pound of fish breathes, and uneaten feed rots on the bottom. Heavy feeding also feeds the algae. Below 4 the carp stop feeding and below 2.5 they start to die, the biggest first.</p>`;
   }else if(lakeTab==='fence'){
     const O=S.otter,tot=S.fence.reduce((t,v,i)=>t+Sim.repairCost(i),0),gaps=S.fence.filter(v=>v<FENCE_GAP).length;
     const ot=O.state!=='none'&&!gaps?['Otter kept out','#f2c14e','The fence has no gaps, so it can\'t get in. It should give up after a few quiet nights.']:O.state==='visiting'?['An otter is getting in at night','#ff6b5b','It will keep taking fish until every gap is fixed.']:O.state==='signs'?['Otter prints found','#f2a14e',`Seen by the gap at ${Sim.segName(O.seg)}. Repair it before it comes back.`]:['No otters','#7fd36b','Keep the fence in good repair to keep it that way.'];
