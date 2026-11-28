@@ -800,6 +800,33 @@ function drawFence(o){
   post(x0,y0,14,lean);ctx.strokeStyle=col;ctx.lineWidth=1.8;
   for(const hh of [5,11]){ctx.beginPath();ctx.moveTo(x0+lean*hh/14,y0-hh);ctx.lineTo(x1,y1-hh+(gap?6:0));ctx.stroke()}
 }
+// Anglers' vehicles in the car park: one per angler on the bank, parked by peg.
+const CAR_KINDS=['van','pickup','estate','hatch'],CAR_COLS=['#c8352b','#2f5fb3','#eceff1','#26292d'];
+const CAR_SLOTS=[[.2,22.5],[1.3,22.5],[2.4,22.5],[3.5,22.5],[.2,24.2],[1.3,24.2],[2.4,24.2],[3.5,24.2],[.2,25.8],[1.3,25.8],[2.4,25.8],[3.5,25.8]];
+function carFor(a){const h=(a.id*2654435761>>>0),[x,y]=CAR_SLOTS[((a.peg||1)-1)%CAR_SLOTS.length];return{x,y,kind:CAR_KINDS[h%4],col:CAR_COLS[(h>>>3)%4],flip:(h>>>6)%2}}
+function carBox(x0,y0,x1,y1,z0,z1,top,sx,sy){const P=(x,y,z)=>{const [a,b]=iso(x,y);return[a,b-EL-z]},poly=(pts,c)=>{ctx.fillStyle=c;ctx.beginPath();pts.forEach(([x,y,z],i)=>{const [a,b]=P(x,y,z);i?ctx.lineTo(a,b):ctx.moveTo(a,b)});ctx.closePath();ctx.fill()};
+  poly([[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1]],sx);poly([[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]],sy);poly([[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],top)}
+function drawCar(c){const W=.42,x0=c.x-W/2,x1=c.x+W/2,col=c.col,dark=col==='#26292d',top=shadeHex(col,dark?.25:.18),sx=shadeHex(col,dark?.08:-.18),sy=shadeHex(col,dark?-.1:-.34);
+  const glass='#5f7b8f',glassS='#4a6274',glassT='#7d98aa',trim='#2b2b2b';
+  const L={van:.92,pickup:.9,estate:.84,hatch:.72}[c.kind],y0=c.y-L/2,y1=c.y+L/2,f=c.flip;
+  // shadow
+  {const [a,b]=iso(c.x,c.y);ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(a,b-EL+1,L*25,L*11,0,0,7);ctx.fill()}
+  // wheels peeking out under the body on the visible side
+  for(const yy of [y0+L*.2,y1-L*.2]){const [a,b]=iso(x1,yy);ctx.fillStyle='#1c1c1c';ctx.beginPath();ctx.ellipse(a,b-EL-2,2.6,2.4,0,0,7);ctx.fill()}
+  // parts listed from low y to high y so nearer parts draw last; f flips which end is the front
+  const seg=(a,b)=>f?[y1-b*L,y1-a*L]:[y0+a*L,y0+b*L],parts=[];
+  if(c.kind==='van'){parts.push([0,.2,2,7,col,'b'],[.2,1,2,16,col,'b'],[.2,.42,8,15,glassT,'g'])}
+  else if(c.kind==='pickup'){parts.push([0,.25,2,7,col,'b'],[.25,.58,2,7,col,'b'],[.25,.58,7,13,col,'g'],[.58,1,2,7.5,'#3b3b3b','bed'])}
+  else if(c.kind==='estate'){parts.push([0,1,2,7,col,'b'],[.25,.97,7,12,col,'g'])}
+  else{parts.push([0,1,2,7,col,'b'],[.3,.9,7,12,col,'g'])}
+  const order=parts.map(p=>{const [a,b]=seg(p[0],p[1]);return{p,a,b}}).sort((m,n)=>m.a-n.a||m.p[3]-n.p[3]);
+  for(const {p,a,b} of order){const [,,z0,z1,cc,kind]=p;
+    if(kind==='b')carBox(x0,a,x1,b,z0,z1,top,sx,sy);
+    else if(kind==='g')carBox(x0+.03,a,x1-.03,b,z0,z1,top,glassS,glass);
+    else{carBox(x0,a,x1,b,z0,z1,'#2e2e2e',sx,sy);carBox(x0+.04,a+.04,x1-.04,b-.04,z1-1,z1,'#3d3a36',sx,sy)}}
+  // bumper/grille line at the front face if it faces the camera
+  if(f){const [a1,b1]=iso(x0,y1),[a2,b2]=iso(x1,y1);ctx.strokeStyle=trim;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a1,b1-EL-3);ctx.lineTo(a2,b2-EL-3);ctx.stroke()}
+}
 function drawExtras(){const S=Sim.s;
   if(S.sec.cctv){const [wx,wy]=isoE(0,N-6);ctx.fillStyle='#3a3f44';ctx.fillRect(wx-1.5,wy-34,3,34);ctx.fillStyle='#dfe3e6';ctx.fillRect(wx-1,wy-38,9,5);ctx.fillStyle='#2b2f33';ctx.fillRect(wx+7,wy-37,2,3);if(Env.night){ctx.fillStyle='#ff3b30';ctx.fillRect(wx+1,wy-37,2,2)}}
   if(S.sec.gate){const [ax,ay]=isoE(4.5,N-4.3),[bx,by]=isoE(4.5,N-3.7);ctx.strokeStyle='#3a3f44';ctx.lineWidth=2.6;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-13);ctx.stroke()}ctx.lineWidth=2.4;ctx.strokeStyle='#d93a2b';ctx.beginPath();ctx.moveTo(ax,ay-9);ctx.lineTo(bx,by-9);ctx.stroke();ctx.setLineDash([3,3]);ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(ax,ay-9);ctx.lineTo(bx,by-9);ctx.stroke();ctx.setLineDash([])}
@@ -1004,9 +1031,10 @@ function draw(time){
   }
   drawAerators(time);drawBirdsLow(time);drawOtter(time);drawGasp(time);
   const objs=staticObjs.concat(fenceObjs);
+  for(const a of Sim.s.anglers){const c=carFor(a);objs.push({k:c.x+c.y+.45,c,f:'car'})}
   for(const sw of Sim.s.swims){const G=swimGeo(sw),a=Sim.anglerAt(sw.peg);objs.push({k:sw.x+sw.y+(G.dx+G.dy)*.32,sw,f:'swim'});if(a&&a.type!=='day'){const [tx,ty]=G.at(-.85,.18);objs.push({k:tx+ty,sw,a,f:'bivvy'})}}
   objs.sort((p,q)=>p.k-q.k);
-  for(const o of objs){if(o.f==='tree'){const [wx,wy]=iso(o.t.x,o.t.y);tree(wx,wy,o.t.sh,o.t.tree)}else if(o.f==='hut'){const [wx,wy]=iso(o.t.x,o.t.y);hut(wx,wy)}else if(o.f==='fence')drawFence(o);else if(o.f==='swim')drawSwim(o.sw);else drawBivvy(o.sw,o.a)}
+  for(const o of objs){if(o.f==='tree'){const [wx,wy]=iso(o.t.x,o.t.y);tree(wx,wy,o.t.sh,o.t.tree)}else if(o.f==='hut'){const [wx,wy]=iso(o.t.x,o.t.y);hut(wx,wy)}else if(o.f==='fence')drawFence(o);else if(o.f==='swim')drawSwim(o.sw);else if(o.f==='car')drawCar(o.c);else drawBivvy(o.sw,o.a)}
   drawCrashes();drawBirdsHigh();drawExtras();drawPoacher(time);drawPops();
   if(sel){const [wx,wy]=iso(sel.x,sel.y);dia(wx,sel.t==='water'?wy+2:wy-EL,TW-4,TH-2);ctx.lineWidth=3/z+1;ctx.strokeStyle='#ff7b39';ctx.stroke()}
   ctx.setTransform(dpr,0,0,dpr,0,0);
