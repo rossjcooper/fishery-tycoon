@@ -205,7 +205,7 @@ const tempF=T=>T<8?0:T<22?(T-8)/14:T<=26?1:Math.max(0,1-(T-26)/6);
 /* ================= SIM: game state and rules, no drawing ================= */
 const Sim={
   map:null,s:null,
-  fresh(){const s={v:6,seed:20261128,min:360,day:0,money:5000,speed:1,swims:[]};this.initStock(s);this.initAnglers(s);this.initBiz(s);this.initLake(s);return s},
+  fresh(){const s={v:6,seed:20261128,min:360,day:0,money:5000,speed:1,swims:[]};s.aer={n:1,mode:'auto',on:false};this.initStock(s);this.initAnglers(s);this.initBiz(s);this.initLake(s);return s},
   initLake(s){const r=rng(s.seed+77);s.water=s.water||{do:8.5,algae:.2,hist:[],low:8.5,alert:0};s.aer=s.aer||{n:0,mode:'auto',on:false};
     s.fence=s.fence||Array.from({length:16},()=>Math.round(40+r()*55));s.otter=s.otter||{state:'none',seg:-1,quiet:0};s.sec=s.sec||{gate:false,cctv:false,bailiff:false};s.poachWarn=s.poachWarn??-99;s.incidents=s.incidents||[]},
   initBiz(s){s.prices=s.prices||{...BASE_PRICE};s.peakPct=s.peakPct??20;s.bookings=s.bookings||[];s.ledger=s.ledger||{};s.reviews=s.reviews||[];s.requests=s.requests||[];s.inbox=s.inbox||[];s.autoAccept=s.autoAccept??false;s.nextMsg=s.nextMsg||1},
@@ -416,7 +416,8 @@ const Sim={
   priceOn(type,day){return Math.round(this.s.prices[type]*(this.isPeak(day)?1+this.s.peakPct/100:1))},
   fair(type,day){const s=this.s,big=s.fish.reduce((m,f)=>Math.max(m,f.lb),0);return BASE_PRICE[type]*(.7+s.rep/150)*(1+Math.max(0,big-20)/40)*(this.isPeak(day)?1.25:1)},
   priceFactor(type,day){return Math.max(.04,Math.min(1.6,Math.pow(this.fair(type,day)/Math.max(1,this.priceOn(type,day)),1.8)))},
-  baseDemand(day){const d=this.date(day);return SEASON_DEMAND[d.si]*(.55+this.s.rep/100)*(d.wk?1.4:.85)},
+  appeal(){const s=this.s,stock=s.fish.filter(f=>f.lb>=2).length;return Math.min(1,stock/20)*Math.min(1,.15+s.rep/25)},
+  baseDemand(day){const d=this.date(day);return SEASON_DEMAND[d.si]*(.55+this.s.rep/100)*(d.wk?1.4:.85)*this.appeal()},
   pickType(r,day){const si=this.date(day).si,q=r();return si===3?(q<.7?'day':'h24'):si===1?(q<.3?'day':q<.65?'h24':'h48'):(q<.45?'day':q<.8?'h24':'h48')},
   covers(startDay,type,day){return day>=startDay&&day<startDay+NIGHTS[type]},
   taken(peg,day,type='day',ignore){const s=this.s;for(let k=0;k<NIGHTS[type];k++){const D=day+k;if(s.bookings.some(b=>b.peg===peg&&this.covers(b.day,b.type,D)))return true;if(s.requests.some(q=>q.id!==ignore&&q.peg===peg&&this.covers(q.day,q.type,D)))return true;if(s.anglers.some(a=>a.peg===peg&&this.covers(Math.floor(a.arrive/24),a.type,D)))return true}return false},
