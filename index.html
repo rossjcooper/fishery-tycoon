@@ -88,7 +88,7 @@ button.on{background:var(--acc);color:#1b1208}
 .meter{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;border-radius:6px}
 h4{margin:18px 0 8px;font:700 19px/1.1 "Baloo 2",sans-serif}
 .packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
-.pack{background:var(--panel2);border-radius:12px;padding:12px;display:grid;gap:6px;align-content:start}
+.pack{background:var(--panel2);border-radius:12px;padding:12px;display:grid;gap:6px;align-content:start}.pk-art{display:flex;align-items:center;gap:2px;min-height:50px}div.row{background:var(--panel2)}.row .w small.mt{color:var(--muted)}
 .pack p,.note{margin:0;font-size:13px;color:var(--muted)}
 .pack button,.go{background:var(--acc);color:#1b1208}
 button:disabled{opacity:.45;cursor:default}
@@ -256,7 +256,20 @@ const FEED=[{n:'None',cost:0,food:0,bite:1.4,spawn:.4},{n:'Light',cost:6,food:1,
 const PACKS=[
   {id:'singles',n:'Singles',d:'5 carp, 3–6lb. Cheap, and they grow quickly.',cost:450,count:5,lb:[3,6],pot:[20,28]},
   {id:'doubles',n:'Doubles',d:'4 carp, 10–14lb. Bigger fish for anglers straight away.',cost:1400,count:4,lb:[10,14],pot:[22,30]},
-  {id:'premium',n:'Premium strain',d:'4 carp, 6–9lb, from a top farm. High growth potential.',cost:1600,count:4,lb:[6,9],pot:[28,34]}];
+  {id:'premium',n:'Premium strain',d:'4 carp, 6–9lb, from a top farm. High growth potential.',cost:1600,count:4,lb:[6,9],pot:[28,34]},
+  {id:'silvers',n:'Silvers',d:'50 silver fish: 22 roach, 16 rudd and 12 bream. Lots of bites for anglers, and food for pike.',cost:300,mix:[['roach',22,[.2,.5]],['rudd',16,[.25,.6]],['bream',12,[2,4]]]},
+  {id:'silvers100',n:'Silvers × 100',d:'A big batch: 45 roach, 32 rudd and 23 bream.',cost:550,mix:[['roach',45,[.2,.5]],['rudd',32,[.25,.6]],['bream',23,[2,4]]]},
+  {id:'perch',n:'Perch',d:'5 perch, 1–2lb. They pick off tiny fish under 8oz.',cost:200,mix:[['perch',5,[1,2]]]},
+  {id:'barbel',n:'Barbel',d:'3 barbel, 4–6lb. Hard-fighting and popular with anglers.',cost:650,mix:[['barbel',3,[4,6]]]},
+  {id:'pike',n:'Pike',d:'2 pike, 6–9lb. Big predators: they eat smaller fish, small carp included.',cost:450,mix:[['pike',2,[6,9]]]}];
+// Non-carp species live in shoals (s.shoals): {id,sp,n,lb,pot,age,seen}. eat: prey size limit, 'rel' = fraction of own weight.
+const SPECIES={
+  roach:{n:'Roach',pot:[1.4,2.2],gr:.5,adult:.3,fec:1.4,life:10,bite:.14},
+  rudd:{n:'Rudd',pot:[1.8,2.8],gr:.5,adult:.35,fec:1.1,life:10,bite:.12},
+  bream:{n:'Bream',pot:[8,12],gr:.45,adult:2,fec:.5,life:16,bite:.45},
+  perch:{n:'Perch',pot:[2.5,4],gr:.5,adult:.4,fec:.7,life:10,bite:.35,eat:.5,rate:.06},
+  pike:{n:'Pike',pot:[16,26],gr:.6,adult:4,fec:.35,life:15,bite:.3,eat:'rel',k:.2,rate:.1},
+  barbel:{n:'Barbel',pot:[10,14],gr:.5,adult:4,fec:0,life:18,bite:.9}};
 const WEATHER={
   Winter:[['Rain',.25],['Showers',.15],['Cloudy',.25],['Fog',.1],['Windy',.1],['Sunny',.15]],
   Spring:[['Showers',.3],['Rain',.1],['Cloudy',.2],['Windy',.1],['Sunny',.3]],
@@ -277,7 +290,7 @@ const speedIcon=sp=>{const c=sp?'#8be07a':'#ff7b39',t=(x)=>`<path d="M${x} 3l${s
   return `<svg class="spd" viewBox="0 0 20 20" role="img" aria-label="${sp===0?'Paused':sp===1?'Playing':'Fast forward '+sp+'×'}">${body}</svg>`};
 const money=n=>(n<0?'−£':'£')+Math.abs(Math.round(n)).toLocaleString('en-GB');
 const fishName0=f=>f.name||`${VAR[f.var].n} no. ${f.id}`;
-const fmtLb=lb=>{let p=Math.floor(lb),o=Math.round((lb-p)*16);if(o===16){p++;o=0}return `${p}lb ${o}oz`};
+const fmtLb=lb=>{let p=Math.floor(lb),o=Math.round((lb-p)*16);if(o===16){p++;o=0}return p?`${p}lb ${o}oz`:`${o}oz`};
 const tempF=T=>T<8?0:T<22?(T-8)/14:T<=26?1:Math.max(0,1-(T-26)/6);
 
 /* ================= SIM: game state and rules, no drawing ================= */
@@ -298,8 +311,8 @@ const Sim={
   fresh(){const s={v:7,seed:20261128,stockSeed:Math.random()*2**31|0,min:360,day:0,money:5000,speed:1,swims:[]};s.aer={n:1,mode:'auto',on:false};this.initStock(s);this.initAnglers(s);this.initBiz(s);this.initLake(s);return s},
   initLake(s){const r=rng(s.seed+77);s.water=s.water||{do:8.5,algae:.2,hist:[],low:8.5,alert:0};s.aer=s.aer||{n:0,mode:'auto',on:false};
     s.fence=s.fence||Array.from({length:16},()=>Math.round(40+r()*55));s.otter=s.otter||{state:'none',seg:-1,quiet:0};s.sec=s.sec||{gate:false,cctv:false,bailiff:false};s.poachWarn=s.poachWarn??-99;s.incidents=s.incidents||[]},
-  initBiz(s){s.prices=s.prices||{...BASE_PRICE};s.peakPct=s.peakPct??20;s.bookings=s.bookings||[];s.ledger=s.ledger||{};s.reviews=s.reviews||[];s.requests=s.requests||[];s.inbox=s.inbox||[];s.autoAccept=s.autoAccept??false;s.nextMsg=s.nextMsg||1},
-  initAnglers(s){s.rep=s.rep??30;s.anglers=s.anglers||[];s.nextAngler=s.nextAngler||1;s.records=s.records||{big:null,vars:{},top:[],log:[]};s.stats=s.stats||{}},
+  initBiz(s){s.prices=s.prices||{...BASE_PRICE};s.peakPct=s.peakPct??20;s.bookings=s.bookings||[];s.ledger=s.ledger||{};s.reviews=s.reviews||[];s.requests=s.requests||[];s.inbox=s.inbox||[];s.autoAccept=s.autoAccept??false;s.nextMsg=s.nextMsg||1;s.shoals=s.shoals||[];s.nextShoal=s.nextShoal||1;s.records&&(s.records.sp=s.records.sp||{})},
+  initAnglers(s){s.rep=s.rep??30;s.anglers=s.anglers||[];s.nextAngler=s.nextAngler||1;s.records=s.records||{big:null,vars:{},top:[],log:[],sp:{}};s.stats=s.stats||{}},
   initStock(s){
     // The lake comes with up to 10 carp the player hasn't seen. At most one is big enough to name (LAKE.nameAt).
     const r=rng((s.stockSeed??s.seed)+5);s.fish=[];s.nextFish=1;s.feed=1;s.spawnYr=0;s.lastNet=null;s.closed=null;
@@ -336,9 +349,10 @@ const Sim={
     s.bookings=s.bookings.filter(b=>!P.bookings.includes(b));s.rep=Math.max(0,s.rep-.5*P.bookings.length);
     s.requests=s.requests.filter(q=>!P.requests.includes(q));
     const named=[];for(const f of s.fish){if(this.sight(f,f.lb,'net'))named.push(f);f.wary=Math.min(.85,(f.wary||0)+.25);f.health=Math.max(0,f.health-.01)}
+    for(const g of s.shoals)g.seen={day:s.day,n:g.n,lb:+g.lb.toFixed(2)};const ot=this.shoalTotals(),other=Object.keys(SPECIES).filter(k=>ot[k]).map(k=>`${ot[k].n} ${SPECIES[k].n.toLowerCase()}`);
     const n=s.fish.length,tot=s.fish.reduce((a,f)=>a+f.lb,0),big=s.fish.reduce((m,f)=>!m||f.lb>m.lb?f:m,null);
     const sent=P.anglers.length,cx=P.bookings.length;
-    this.msg(`Netting survey: ${n?`${n} carp, ${Math.round(tot)}lb in all. The biggest was ${fishName0(big)} at ${fmtLb(big.lb)}.`:'the nets came back empty. There are no carp in the lake.'}${named.length?` Big enough to name: ${named.map(f=>f.name).join(', ')}.`:''}${sent?` ${sent} angler${sent>1?'s were':' was'} sent home with a refund.`:''}${cx?` ${cx} booking${cx>1?'s were':' was'} cancelled.`:''}`,'net');
+    this.msg(`Netting survey: ${n?`${n} carp, ${Math.round(tot)}lb in all. The biggest was ${fishName0(big)} at ${fmtLb(big.lb)}.`:'the nets came back empty. There are no carp in the lake.'}${other.length?` Other fish: ${other.join(', ')}.`:''}${named.length?` Big enough to name: ${named.map(f=>f.name).join(', ')}.`:''}${sent?` ${sent} angler${sent>1?'s were':' was'} sent home with a refund.`:''}${cx?` ${cx} booking${cx>1?'s were':' was'} cancelled.`:''}`,'net');
     return{ok:true,n,tot,named,sent,cancelled:cx,declined:P.requests.length};
   },
   nameCheck(s,f,lb=f.lb){
@@ -347,7 +361,7 @@ const Sim={
     f.name=free.length?free[(f.id*7)%free.length]:`Big ${VAR[f.var].n} ${f.id}`;return true;
   },
   cond(){
-    const s=this.s,T=this.weather().water,bio=s.fish.reduce((a,f)=>a+f.lb,0),per=bio/LAKE.acres,capy=LAKE.carry*(1+.3*s.feed);
+    const s=this.s,T=this.weather().water,bio=s.fish.reduce((a,f)=>a+f.lb,0)+(s.shoals||[]).reduce((a,g)=>a+g.n*g.lb,0),per=bio/LAKE.acres,capy=LAKE.carry*(1+.3*s.feed);
     return{T,tf:tempF(T),bio,per,ratio:per/capy,dens:Math.max(.15,Math.min(1.15,1.3-per/capy))};
   },
   daily(ev){
@@ -367,18 +381,42 @@ const Sim={
       f.health=Math.max(0,Math.min(1,f.health+(c.dens<.45?-.004:.003)*YS));f.wary=Math.max(0,(f.wary||0)-.004*YS);
       if(d.yd%WEIGH===0){f.hist.push([s.day,+f.lb.toFixed(2)]);if(f.hist.length>60)f.hist.shift()}
     }
+    this.predation(c,r);this.shoalDaily(c,r,fd);
     s.fish=s.fish.filter(f=>{const p=((f.age>28?.0006*(f.age-28):0)+(f.health<.1?.05:0))*YS+(starving?Math.min(.12,.01*(s.unfed-STARVE+1)):0);if(r()<p){ev.push({t:'died',f});return false}return true});
     if(d.si===1&&s.spawnYr!==d.yr&&c.T>=17){
       s.spawnYr=d.yr;for(const f of s.fish)if(f.age>=4)f.lb*=.92+r()*.03;
       const fry=Math.round(r()*5*Math.max(0,c.dens-.3)*fd.spawn);
       for(let i=0;i<fry;i++)this.mkFish(s,r,.15+r()*.15,18+r()*12,'Born in the lake',0);
+      this.shoalSpawn(c,r,fd);
       ev.push({t:'spawn',fry});
     }
   },
+  addShoal(sp,n,lb,r,seen){const s=this.s,S=SPECIES[sp],g={id:s.nextShoal++,sp,n,lb,pot:S.pot[0]+r()*(S.pot[1]-S.pot[0]),age:lb<.1?0:Math.max(1,lb/S.adult),seen:seen?{day:s.day,n,lb:+lb.toFixed(2)}:null};s.shoals.push(g);return g},
+  // Grow, age and thin out the shoals. Predators only grow well when there is prey to eat.
+  shoalDaily(c,r,fd){const s=this.s;
+    for(const g of s.shoals){const S=SPECIES[g.sp];g.age+=1/YEAR;
+      const food=S.eat?(g.prey?1.1:.3):.7+.3*fd.food;
+      if(c.tf>0&&s.water.low>=4)g.lb+=.0125*S.gr*Math.pow(g.lb,2/3)*Math.max(0,1-(g.lb/g.pot)**1.5)*c.tf*food*Math.min(1,c.dens)*YS;
+      const p=(.0004+(g.lb<.1?.0015:0)+(g.age>S.life?.004*(g.age-S.life):0))*YS;let k=0;for(let i=0;i<g.n;i++)if(r()<p)k++;g.n-=k}
+    s.shoals=s.shoals.filter(g=>g.n>0)},
+  // Pike eat fish under a fifth of their weight (small carp too); perch eat fish under 8oz. No messages: numbers just fall.
+  predation(c,r){const s=this.s,act=.3+.7*c.tf;
+    for(const g of s.shoals){const S=SPECIES[g.sp];if(!S.eat||g.n<=0)continue;const lim=S.eat==='rel'?g.lb*S.k:S.eat;g.prey=false;
+      for(let i=0;i<g.n;i++){
+        const pool=s.shoals.filter(h=>h.n>0&&h.lb<lim&&!(h===g)),carp=s.fish.filter(f=>f.lb<lim),tot=pool.reduce((a,h)=>a+h.n,0)+carp.length;
+        if(!tot)break;g.prey=true;if(r()>S.rate*act)continue;
+        let q=r()*tot,hit=null;for(const h of pool){if(q<h.n){hit=h;break}q-=h.n}
+        if(hit)hit.n--;else{const f=carp[Math.min(carp.length-1,q|0)];s.fish=s.fish.filter(x=>x!==f)}}}
+    s.shoals=s.shoals.filter(g=>g.n>0)},
+  shoalSpawn(c,r,fd){const s=this.s;
+    for(const sp in SPECIES){const S=SPECIES[sp];if(!S.fec)continue;const ad=s.shoals.filter(g=>g.sp===sp&&g.lb>=S.adult).reduce((a,g)=>a+g.n,0);if(ad<2)continue;
+      const n=Math.min(150,Math.round(ad*S.fec*(.5+r())*Math.max(0,c.dens-.3)*(S.eat?1:fd.spawn)));if(n>0)this.addShoal(sp,n,.03+r()*.03,r,false)}},
+  shoalTotals(seen){const o={};for(const g of this.s.shoals){const v=seen?g.seen:g;if(!v)continue;const t=o[g.sp]??={n:0,lb:0,big:0};t.n+=v.n;t.lb+=v.n*v.lb;t.big=Math.max(t.big,v.lb)}return o},
   buy(id){
     const s=this.s,p=PACKS.find(x=>x.id===id);if(!p)return{ok:false,why:'Unknown pack'};
     if(s.money<p.cost)return{ok:false,why:'Not enough money'};
-    const r=rng(s.seed+s.day*13+s.nextFish*101);this.pay(-p.cost,'stocking');
+    const r=rng(s.seed+s.day*13+s.nextFish*101+s.nextShoal*7);this.pay(-p.cost,'stocking');
+    if(p.mix){let n=0;for(const [sp,k,[a,b]] of p.mix){this.addShoal(sp,k,a+r()*(b-a),r,true);n+=k}return{ok:true,n,label:p.n}}
     for(let i=0;i<p.count;i++){const f=this.mkFish(s,r,p.lb[0]+r()*(p.lb[1]-p.lb[0]),p.pot[0]+r()*(p.pot[1]-p.pot[0]),`Fish farm (${p.n})`);this.sight(f,f.lb,'stocked')}
     return{ok:true,n:p.count};
   },
@@ -582,7 +620,7 @@ const Sim={
       if(r()<this.baseDemand(s.day)*this.priceFactor(type,s.day)*.06*(w.type==='Rain'||w.snowing?.4:1))this.arrive({id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:s.day,type,fee:this.priceOn(type,s.day),value:this.fair(type,s.day)/Math.max(1,this.priceOn(type,s.day)),walkin:true},now,ev);
     }
     this.oxygen(h,w,ev);if(s.raid&&now>=s.raid.until)this.raidEnd(ev,r);if(h===1)this.poachCheck(ev,r);if(h===2)this.otterNight(ev,r);
-    const c=this.cond(),r2=rng(s.seed+now*104729+3),wb=w.snowing?.7:WX_BITE[w.type]??1,dens=Math.min(1.2,Math.sqrt(s.fish.length/25));
+    const c=this.cond(),r2=rng(s.seed+now*104729+3),wb=w.snowing?.7:WX_BITE[w.type]??1,dens=Math.min(1.2,Math.sqrt((s.fish.length+s.shoals.reduce((a,g)=>a+g.n*SPECIES[g.sp].bite,0))/25));
     for(const a of s.anglers){const p=.075*Math.max(c.tf,.15)*todBite(h)*wb*dens*a.skill*FEED[s.feed].bite*(s.water.do<4?.3:1);if(r2()<p)this.hook(a,r2,ev)}
   },
   arrive(b,now,ev){
@@ -590,8 +628,12 @@ const Sim={
     s.anglers.push(a);this.pay(b.fee,'tickets');const ys=this.yearStats();ys.sessions++;ys.income+=b.fee;ev.push({t:'arrive',a,fee:b.fee});
   },
   hook(a,r,ev){
-    const s=this.s,pool=s.fish;if(!pool.length)return;
+    const s=this.s,pool=s.fish;
     let tot=0;const ws=pool.map(f=>{const x=(1-(f.wary||0))*(1.25-Math.min(1,f.lb/35))*Math.max(.2,f.health);tot+=x;return x});
+    const gw=s.shoals.map(g=>g.lb<.12?0:g.n*SPECIES[g.sp].bite),gt=gw.reduce((a,b)=>a+b,0);if(!tot&&!gt)return;
+    if(r()*(tot+gt)>=tot){let q=r()*gt,j=0;while(q>gw[j]&&j<gw.length-1){q-=gw[j];j++}const g=s.shoals[j],lb=+Math.max(.06,g.lb*(.75+r()*.5)).toFixed(3);
+      a.catches.push({sp:g.sp,lb});const RS=s.records.sp=s.records.sp||{},isRec=!RS[g.sp]||lb>RS[g.sp].lb;if(isRec)RS[g.sp]={lb,angler:a.name,day:s.day,peg:a.peg};
+      ev.push({t:'catchSp',a,sp:g.sp,lb,isRec});return}
     let q=r()*tot,i=0;while(q>ws[i]&&i<ws.length-1){q-=ws[i];i++}
     const f=pool[i],lb=+Math.max(.2,f.lb+(r()-.5)*.25).toFixed(3);
     f.caps=f.caps||[];f.caps.push({day:s.day,lb,angler:a.name,peg:a.peg});if(f.caps.length>30)f.caps.shift();
@@ -604,13 +646,14 @@ const Sim={
     ev.push({t:'catch',a,f,rec,isRec,first});if(this.sight(f,lb,'catch'))ev.push({t:'named',f});
   },
   depart(a,ev,d){
-    const s=this.s,n=a.catches.length,big=n?Math.max(...a.catches.map(c=>c.lb)):0;
+    const s=this.s,cc=a.catches.filter(c=>!c.sp),oc=a.catches.filter(c=>c.sp),n=cc.length,big=n?Math.max(...cc.map(c=>c.lb)):0,on=oc.length,ob=on?oc.reduce((m,c)=>c.lb>m.lb?c:m):null;
     const v=a.value??1,pv=v<.7?-.14:v<.85?-.08:v<.95?-.03:v>=1.5?.18:v>=1.25?.13:v>=1.1?.07:0;
-    const sc=(n?.66+.08*Math.min(3,n)+(big>=20?.12:0):(d.si===3?.5:.44))+pv;
+    const sc=(n?.66+.08*Math.min(3,n)+(big>=20?.12:0)+(on?.03:0):(d.si===3?.5:.44)+.04*Math.min(4,on)+(ob&&ob.lb>=10?.1:0))+pv;
     s.rep=Math.max(0,Math.min(100,s.rep+(sc-.44-s.rep/250)*1.5));if(!n)this.yearStats().blanks++;
-    const bf=n?a.catches.reduce((m,c)=>c.lb>m.lb?c:m):null,bfish=n&&s.fish.find(f=>f.id===bf.fid);
+    const bf=n?cc.reduce((m,c)=>c.lb>m.lb?c:m):null,bfish=n&&s.fish.find(f=>f.id===bf.fid);
     const st=Math.max(n?1:2,Math.min(5,Math.round(1+(sc-.2)*5.5))),r=rng(s.seed+a.id*31),pick=arr=>arr[r()*arr.length|0];
     let t1=n?(big>=20&&bfish&&bfish.name?pick([`Had ${bfish.name} at ${fmtLb(big)}! What a fish.`,`Banked ${bfish.name}, ${fmtLb(big)}. Buzzing.`]):n>=3?pick([`${n} fish, best ${fmtLb(big)}. Brilliant session.`,`Kept the alarms going. ${n} fish.`]):pick([`${n===1?'One':'Two'} fish, best ${fmtLb(big)}. Lovely few days.`,`Banked a ${fmtLb(big)}. Happy with that.`])):
+      on?(ob.lb>=10?pick([`No carp, but a ${fmtLb(ob.lb)} ${SPECIES[ob.sp].n.toLowerCase()} made my trip!`,`Carp didn't show, then a ${fmtLb(ob.lb)} ${SPECIES[ob.sp].n.toLowerCase()} turned up.`]):pick([`No carp, but ${on} ${on>1?'fish':SPECIES[ob.sp].n.toLowerCase()} kept me busy.`,`Carp blank, though the ${SPECIES[ob.sp].n.toLowerCase()} kept the bobbins moving.`])):
       d.si===3?pick(['Blanked, but it is winter. Nice quiet spot.','Tough going in the cold.']):pick(['Blanked. The fish just were not having it.','Not a bleep all session.','Nothing for me this time.']);
     const t2=v<.85?pick(['Bit pricey for what it is.','Tickets are steep.']):v>=1.5?pick(['Bargain ticket, will be back.','Can\'t believe how cheap it is.']):v>=1.1?pick(['Great value ticket.','Cheap for the quality.']):'';
     s.reviews.unshift({name:a.name,stars:st,text:(t1+' '+t2).trim(),day:s.day,peg:a.peg});if(s.reviews.length>30)s.reviews.pop();
@@ -868,6 +911,10 @@ function initShadows(){
   const r=rng(Sim.s.fish.length*17+3);
   const fs=[...Sim.s.fish].sort(()=>r()-.5).slice(0,Math.min(14,Math.ceil(Sim.s.fish.length*.6)));
   shadows=fs.map(f=>{const t=waterTiles[r()*waterTiles.length|0];return{x:t.x,y:t.y,tx:t.x,ty:t.y,lb:f.lb,sp:.35+r()*.4,ang:r()*6.28,ph:r()*6.28,v:0}});
+  // A few shadows for the other species, roughly in proportion to their numbers (tiny fry are left out).
+  const WR={roach:.22,rudd:.24,bream:.3,perch:.26,pike:.15,barbel:.19},gs=Sim.s.shoals.filter(g=>g.lb>=.15),gn=gs.reduce((a,g)=>a+g.n,0);let left=12;
+  for(const g of [...gs].sort((a,b)=>b.lb-a.lb)){const k=Math.min(left,g.sp==='pike'||g.sp==='barbel'?g.n:Math.max(1,Math.round(g.n/gn*10)));left-=k;
+    for(let i=0;i<k;i++){const t=waterTiles[r()*waterTiles.length|0];shadows.push({x:t.x,y:t.y,tx:t.x,ty:t.y,lb:g.lb,wr:WR[g.sp],sp:(g.sp==='pike'?.25:.45)+r()*.4,ang:r()*6.28,ph:r()*6.28,v:0})}}
 }
 function moveShadows(dt,tf){
   for(const f of shadows){
@@ -881,7 +928,7 @@ function moveShadows(dt,tf){
 function drawShadows(time){
   for(const f of shadows){
     const [wx,wy]=iso(f.x,f.y),t=Sim.tile(Math.round(f.x),Math.round(f.y)),dep=t&&t.t==='water'?t.depth:3;
-    const L=(12+f.lb*.6)/36,w=L*.24,sway=Math.sin(f.tp||f.ph)*(.14+(f.vs||0)*.45);
+    const L=(12+f.lb*.6)/36,w=L*(f.wr||.24),sway=Math.sin(f.tp||f.ph)*(.14+(f.vs||0)*.45);
     ctx.save();ctx.translate(wx,wy+2);ctx.transform(TW/2,TH/2,-TW/2,TH/2,0,0);ctx.rotate(f.ang);
     ctx.fillStyle=`rgba(34,30,18,${(.58-dep*.03).toFixed(3)})`;
     ctx.beginPath();ctx.moveTo(L*.5,0);
@@ -1204,7 +1251,7 @@ const Snd=(()=>{
   }
   // Called for each event that advance() returns.
   function event(e,speed,pan){if(!ac||ac.state!=='running'||!cfg.on||!cfg.fx)return;
-    if(e.t==='catch'){if(speed===1)bite(e.a.peg,pan)}
+    if(e.t==='catch'||e.t==='catchSp'){if(speed===1)bite(e.a.peg,pan)}
     else if(e.t==='raidStart'){siren(3);next.raid=ac.currentTime+3}
     else if(e.t==='tip')chime();
     else if(e.t==='otterSigns'||e.t==='otterIn')otterWarn();
@@ -1290,6 +1337,72 @@ const dayLabel=day=>{const d=Sim.date(day);return `${d.season} ${d.sd}, Yr ${d.y
 function activity(c){return c.T>26?'Stressed by the heat':c.tf===0?'Dormant, not feeding':c.tf<.35?'Feeding slowly':c.tf<.75?'Feeding':'Feeding hard'}
 function trendOz(f){const h=f.obs||[];if(h.length<2)return null;return Math.round((h[h.length-1][1]-h[h.length-2][1])*16)}
 function shadeHex(h,k){const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(k<0?v*(1+k):v+(255-v)*k));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
+// Cartoon art for the non-carp species, in the carp style (viewBox 160x82, head to the right).
+const SPA={
+ roach:{n:'Roach',col:'#c3c9c6',back:'#4a5a5e',belly:'#f7f6f0',fin:'#e0662f',fin2:'#d9774a',tailc:'#de6a34',eye:'#d8402a',top:25,bel:57,
+  body:'M150 43C149 38 144 33 135 30C120 25 100 23 82 25C62 27 48 33 38 37L38 45C50 49 64 55 84 56C104 57 124 54 136 50C144 48 149 46 150 43Z',
+  tail:'M40 37C32 33 23 26 12 20C16 29 19 36 22 41C19 46 16 53 12 62C23 56 32 49 40 45Z',
+  fins:[['M96 26L90 11C86 13 80 18 74 27Z','fin2'],['M94 56L86 66Q82 64 81 56Z','fin'],['M66 53L57 63Q53 60 53 50Z','fin'],['M126 50Q116 56 107 57Q113 52 121 47Z','fin']],
+  gill:'M129 31Q122 42 129 53',eye:[140,38,3.4],mouth:'M150 43q-3 1.5 -6 1',lat:'M126 40C104 40 70 41 38 41',scale:3.3},
+ rudd:{n:'Rudd',col:'#c8b26a',back:'#5a5a34',belly:'#f4e9c4',fin:'#e3462c',fin2:'#e0572e',tailc:'#e0532c',eye:'#e09a2a',top:21,bel:60,
+  body:'M150 39C148 34 142 29 132 25C116 19 96 19 80 22C62 25 48 32 38 37L38 45C50 50 64 58 84 59C106 60 126 56 138 50C145 47 149 44 150 41Z',
+  tail:'M40 37C32 32 23 25 11 18C15 28 19 36 22 41C19 46 15 54 11 64C23 57 32 50 40 45Z',
+  fins:[['M84 22L78 7C73 9 67 15 62 25Z','fin2'],['M100 59L92 69Q88 67 86 59Z','fin'],['M68 56L59 66Q54 63 54 53Z','fin'],['M126 50Q116 57 107 58Q113 52 121 47Z','fin']],
+  gill:'M128 27Q120 41 128 54',eye:[139,35,3.4],mouth:'M150 39q-3 3 -7 2',lat:'M126 39C104 40 70 41 38 41',scale:3.4},
+ bream:{n:'Bream',col:'#a89a76',back:'#4a4436',belly:'#e6dcc0',fin:'#5b5650',fin2:'#4f4a44',tailc:'#55504a',eye:'#d8c690',top:12,bel:68,
+  body:'M150 44C148 40 144 36 137 32C127 20 111 12 93 12C73 13 57 26 40 37L40 45C54 54 70 66 92 68C112 69 128 61 138 53C145 50 149 47 150 44Z',
+  tail:'M42 37C35 32 27 25 18 17C20 27 22 35 25 41C22 48 19 56 14 67C25 59 34 50 42 45Z',
+  fins:[['M100 13L94 0C89 2 84 7 80 16Z','fin2'],['M98 66L92 77Q70 72 47 52L52 48Z','fin'],['M114 64L107 74Q103 72 103 65Z','fin'],['M130 55Q120 62 111 62Q117 56 125 51Z','fin']],
+  gill:'M133 31Q126 43 133 54',eye:[141,39,2.8],mouth:'M150 44q-2 2 -5 1.5',lat:'M130 41C104 41 70 42 40 41',scale:3},
+ perch:{n:'Perch',col:'#a6ac4e',back:'#3c4a20',belly:'#efe6bc',fin:'#e86a2a',fin2:'#9c9a62',tailc:'#e2702e',eye:'#e7b23a',top:19,bel:60,bars:6,
+  body:'M151 44C151 40 148 35 141 30C131 22 115 19 99 20C79 22 58 30 40 37L40 46C56 52 74 59 96 60C116 61 132 57 142 52C148 49 151 47 151 44Z',
+  tail:'M42 37C34 32 25 26 14 21C17 30 20 36 22 41.5C20 47 17 53 14 62C25 57 34 51 42 46Z',
+  fins:[['spiny','fin2'],['M82 24L78 12C72 12 66 17 62 27Z','fin2'],['M116 58L108 70Q104 67 104 58Z','fin'],['M70 56L62 66Q57 63 56 53Z','fin'],['M127 50Q118 57 109 58Q115 52 122 47Z','fin2']],
+  gill:'M128 26Q119 42 127 56',eye:[138,35,3.8],mouth:'M151 44L141 47.5',lat:'M126 36C104 32 70 37 40 41',scale:2.8},
+ pike:{n:'Pike',col:'#7d9442',back:'#34421c',belly:'#efe9c8',fin:'#a8873c',fin2:'#9c8442',tailc:'#a08640',eye:'#e9c64a',top:32,bel:50,spots:true,
+  body:'M156 42C154 40 146 38 134 36C120 33 100 32 80 33C62 34 50 36 40 38L40 45C52 47 64 49 82 49C102 50 122 49 136 47C146 46 154 44 156 42Z',
+  tail:'M42 38C36 34 30 28 21 23C24 32 26 38 28 41.5C26 45 24 51 21 60C30 55 36 49 42 45Z',
+  fins:[['M64 34L57 25C53 26 48 30 45 37Z','fin2'],['M64 48L57 57C53 56 48 52 45 45Z','fin'],['M96 49L89 58Q85 56 85 49Z','fin'],['M118 46L109 53Q106 51 108 45Z','fin']],
+  gill:'M120 35Q114 41 120 48',eye:[132,37,3],mouth:'M156 42L134 43.5',lat:'M118 41C100 41 70 41 40 41.5',scale:0},
+ barbel:{n:'Barbel',col:'#b39a62',back:'#4e4226',belly:'#f2e2bc',fin:'#cf7a3e',fin2:'#9a7a50',tailc:'#b87a44',eye:'#d0a84a',top:26,bel:53,barbels:true,
+  body:'M152 45C151 41 146 36 136 33C120 27 100 25 82 27C64 29 50 34 38 38L38 45C52 48 68 52 90 52C110 52 128 51 140 50C147 49 151 47 152 45Z',
+  tail:'M40 38C32 34 23 27 12 21C16 30 19 37 22 41.5C19 46 16 52 12 61C23 56 32 50 40 45Z',
+  fins:[['M102 27L95 10C90 12 84 20 80 29Z','fin2'],['M100 52L93 62Q89 60 88 52Z','fin'],['M68 50L60 60Q56 58 55 48Z','fin'],['M128 50Q118 57 109 58Q115 52 122 47Z','fin']],
+  gill:'M128 34Q121 42 128 51',eye:[138,38,2.9],mouth:'M147 49q-3 1 -6 0',lat:'M126 41C104 41 70 41 38 41.5',scale:2.8},
+};
+function speciesSVG(key,w,id='s'){
+  const S=SPA[key],uid=key+id,edge=shadeHex(S.col,-.62),{top,bel}=S;
+  const rnd=(()=>{let a=key.length*977+13;return()=>(a=(a*16807)%2147483647)/2147483647})();
+  let fins='';
+  const F=S.fins.slice(0,-1),[pd,pc]=S.fins[S.fins.length-1],pec=`<path d="${pd}" fill="${S[pc]}" opacity=".92"/>`;
+  for(const [d,c] of F){
+    if(d==='spiny'){let p='M126 22',ln='';for(let i=0;i<9;i++){const x=124-i*4.4,y=7+Math.abs(i-2.5)*1.1;p+=`L${x.toFixed(1)} ${y.toFixed(1)}L${(x-2.1).toFixed(1)} ${(y+5).toFixed(1)}`;ln+=`<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${(x-1).toFixed(1)} 23"/>`}p+='L86 24Z';
+      fins+=`<path d="${p}" fill="${S[c]}"/><g stroke="${shadeHex(S[c],-.45)}" stroke-width=".7" opacity=".8">${ln}</g><ellipse cx="89" cy="17" rx="2.6" ry="3.6" fill="#1c1c14"/>`;continue}
+    fins+=`<path d="${d}" fill="${S[c]}"/>`}
+  let sc='';const st=S.scale*1.3;
+  if(st)for(let x=34,i=0;x<134;x+=st,i++)for(let y=top-2;y<bel+2;y+=st)sc+=`<path d="M${x.toFixed(1)} ${(y+(i%2)*st/2-st*.7).toFixed(1)}a${(st*.72).toFixed(2)} ${(st*.72).toFixed(2)} 0 0 0 0 ${(st*1.44).toFixed(2)}"/>`;
+  let mark='';
+  if(S.bars)for(let i=0;i<S.bars;i++){const x=56+i*12.5,t=i<2?28:22;mark+=`<path d="M${x} ${t-8}L${x+7} ${t-8}L${x+4} ${t+24}Q${x+1} ${t+28} ${x-1} ${t+22}Z" fill="#232c12" opacity=".5"/>`}
+  if(S.spots)for(let row=0;row<4;row++)for(let x=48+row*3;x<120;x+=6+rnd()*2)mark+=`<ellipse cx="${(x+rnd()*2).toFixed(1)}" cy="${(35+row*3.6+rnd()*1.2).toFixed(1)}" rx="${(1.4+rnd()*.7).toFixed(1)}" ry=".9" fill="#ece6a6" opacity=".8"/>`;
+  const [ex,ey,er]=S.eye;
+  const bar=S.barbels?`<g stroke="${shadeHex(S.col,-.35)}" stroke-width="1.1" stroke-linecap="round" fill="none"><path d="M146 49q-1 5 -4 8"/><path d="M149 48q1 4 -1 8"/><path d="M141 50q-2 4 -5 5"/></g>`:'';
+  return `<svg viewBox="0 0 160 82" width="${w}" height="${Math.round(w*82/160)}" aria-hidden="true"><defs>
+<linearGradient id="g${uid}" x1="0" y1="${top}" x2="0" y2="${bel}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${S.back}"/><stop offset=".4" stop-color="${S.col}"/><stop offset=".75" stop-color="${shadeHex(S.col,.35)}"/><stop offset="1" stop-color="${S.belly}"/></linearGradient>
+<linearGradient id="h${uid}" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".2"/><stop offset=".22" stop-color="#000" stop-opacity="0"/></linearGradient>
+<clipPath id="k${uid}"><path d="${S.body}"/></clipPath></defs>
+<path d="${S.tail}" fill="${S.tailc}"/>
+${fins}
+<path d="${S.body}" fill="url(#g${uid})"/>
+<g clip-path="url(#k${uid})">
+<g fill="none" stroke="${edge}" stroke-width=".6" opacity=".32">${sc}</g>${mark}
+<path d="${S.lat}" stroke="${edge}" stroke-width=".7" opacity=".45" fill="none"/>
+<ellipse cx="${(top<20?96:92)}" cy="${top+8}" rx="38" ry="4.5" fill="#fff" opacity=".12"/>
+<rect x="0" y="0" width="160" height="82" fill="url(#h${uid})"/></g>
+${pec}<path d="${S.gill}" stroke="${edge}" stroke-width="1.3" fill="none" opacity=".7"/>
+<path d="${S.mouth}" stroke="${edge}" stroke-width="1.1" fill="none" stroke-linecap="round"/>${bar}
+<circle cx="${ex}" cy="${ey}" r="${er}" fill="${S.eyeCol}"/><circle cx="${ex+.4}" cy="${ey}" r="${(er*.6).toFixed(2)}" fill="#140c05"/><circle cx="${ex+1.1}" cy="${ey-.9}" r=".7" fill="#fff"/></svg>`;
+}
+for(const k in SPA){SPA[k].eyeCol=SPA[k].eye2||{roach:'#d8402a',rudd:'#e09a2a',bream:'#d8c690',perch:'#e7b23a',pike:'#e9c64a',barbel:'#d0a84a'}[k]}
 function carpSVG(f,w){
   const v=VAR[f.var],r=rng(f.id*7919+3),k=Math.min(1,f.lb/30),top=25-k*7,bel=57+k*6,id='c'+f.id+'w'+w;
   const ghost=f.var==='ghost',col=v.col,back=ghost?'#8c8a82':shadeHex(col,-.55),belly=ghost?'#f6f3ec':'#f0dc9c';
@@ -1351,7 +1464,9 @@ ${P.anglers.length||P.bookings.length||P.requests.length?`<ul class="note" style
 <div class="tiles" style="margin-top:8px">${FEED.map((f,i)=>`<div class="tile" style="${s.feed===i?'outline:2px solid var(--acc)':''}"><b style="font-size:17px">${f.n}</b><span>${i===0?'No growth, fewer young fish, but carp bite more. Fish start dying after '+STARVE+' days unfed.':i===1?'Steady growth, normal spawning and bites.':'Fastest growth and most young fish, but full carp bite less.'}</span></div>`).join('')}</div>
 ${s.feed===0?`<div class="tile" style="margin-top:8px;border:2px solid ${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}"><b style="color:${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}">${(s.unfed||0)>=STARVE?'Starving':`${Math.max(0,STARVE-(s.unfed||0))} days until starving`}</b><span>Unfed for ${s.unfed||0} day${s.unfed===1?'':'s'}.</span></div>`:''}
 <p class="note" style="margin-top:6px">Carp only grow when the water is above 8°, so they put on weight from spring to autumn.</p>
-<h4>Buy from the fish farm</h4><div class="packs">${PACKS.map(p=>`<div class="pack"><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
+<h4>Buy carp from the fish farm</h4><div class="packs">${PACKS.filter(p=>!p.mix).map(p=>`<div class="pack"><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
+<h4>Buy other species</h4><div class="packs">${PACKS.filter(p=>p.mix).map(p=>`<div class="pack"><div class="pk-art">${p.mix.map(([k])=>speciesSVG(k,p.mix.length>1?60:96,'pk'+p.id)).join('')}</div><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
+<h4>Other species</h4>${(()=>{const ot=Sim.shoalTotals(true),ks=Object.keys(SPECIES).filter(k=>ot[k]);return ks.length?`<div class="list">${ks.map(k=>{const t=ot[k];return `<div class="row">${speciesSVG(k,84,'ls')}<span><span class="n">${SPECIES[k].n}</span><span class="v">About ${t.n} · average ${fmtLb(t.lb/t.n)}</span></span><span class="w">${fmtLb(t.big)}<small class="mt">biggest</small></span></div>`}).join('')}</div><p class="note" style="margin-top:6px">Counts are from when you last stocked or netted. ${ot.pike?'Pike eat fish under a fifth of their own weight, small carp included. ':''}${ot.perch?'Perch pick off tiny fish under 8oz. ':''}Silvers breed in summer, so numbers change between nettings.</p>`:'<p class="note">No other species that you know of. Stock some above, or net the lake to see what is in there.</p>'})()}
 <h4>Carp you know about</h4>${seg('sort',sortBy,Object.entries(SORTS).map(([k,v])=>[k,v[0]]))}
 <p class="note" style="margin-top:6px">Weights are from when each carp was last seen. ${s.lastNet==null?'There may be carp in here you have never seen.':'Fish grow, die and spawn between nettings.'}</p>
 <div class="list" style="margin-top:8px">${fish.map(f=>{const t=trendOz(f);return `<button class="row" data-act="fish" data-v="${f.id}">${carpSVG({...f,lb:seenLb(f)},84)}<span><span class="n">${rank.get(f.id)}. ${esc(fishName(f))}</span><span class="v">${VAR[f.var].n} · ${seenLabel(f)}</span></span><span class="w">${fmtLb(seenLb(f))}${t==null?'':`<small class="${t<0?'dn':''}">${t>=0?'+':''}${t}oz since last seen</small>`}</span></button>`}).join('')||'<p class="note">No carp seen yet. Net the lake, wait for anglers to catch some, or stock your own above.</p>'}</div>`;
@@ -1405,6 +1520,7 @@ function renderRecords(){
 <div class="tile"><b>${money(ys.income)}</b><span>Ticket money this year</span></div></div>
 <h4>On the bank now</h4><div class="rl">${s.anglers.map(a=>{const n=a.catches.length,best=n?Math.max(...a.catches.map(c=>c.lb)):0;return `<div class="rr"><span class="k">${a.peg}</span><span><b>${esc(a.name)}</b><span>${TICKETS[a.type].n}</span></span><span class="w">${n?`${n} fish`:'–'}${n?`<span style="display:block;font:600 12px Inter,sans-serif">best ${fmtLb(best)}</span>`:''}</span></div>`}).join('')||'<p class="note">Nobody is fishing right now.</p>'}</div>
 <h4>Records by variety</h4><div class="rl">${Object.keys(VAR).filter(k=>R.vars[k]).map(k=>recRow(R.vars[k],'•',VAR[k].n+': ')).join('')||'<p class="note">None yet.</p>'}</div>
+<h4>Other species records</h4><div class="rl">${Object.keys(SPECIES).filter(k=>R.sp&&R.sp[k]).map(k=>{const r=R.sp[k];return `<div class="rr"><span class="k">•</span><span><b>${SPECIES[k].n}</b><span>${esc(r.angler)} · peg ${r.peg} · ${dayLabel(r.day)}</span></span><span class="w">${fmtLb(r.lb)}</span></div>`}).join('')||'<p class="note">None yet. Stock other species to see them caught.</p>'}</div>
 <h4>Top 10 captures</h4><div class="rl">${R.top.map((r,i)=>recRow(r,i+1)).join('')||'<p class="note">None yet.</p>'}</div>
 <h4>Latest catches</h4><div class="rl">${R.log.slice(0,15).map(r=>recRow(r,'•')).join('')||'<p class="note">None yet.</p>'}</div>
 <p class="note" style="margin-top:12px">Happy anglers raise your reputation, and a better reputation brings more anglers and lets you charge more. Read what they say under Business, Reviews.</p>`;
@@ -1558,7 +1674,7 @@ $('sBody').onclick=e=>{
   else if(a==='net')netArm=true;
   else if(a==='netcancel')netArm=false;
   else if(a==='netgo'){netArm=false;const r=Sim.net();if(!r.ok)toast(r.why);else{toast(r.n?`Netted ${r.n} carp. The lake reopens in ${NET.hours} hours`:'The nets came back empty');initShadows();save()}}
-  else if(a==='buy'){const r=Sim.buy(v);toast(r.ok?`${r.n} new carp stocked`:r.why);if(r.ok){initShadows();save()}}
+  else if(a==='buy'){const r=Sim.buy(v);toast(r.ok?(r.label?`${r.n} ${v.startsWith('silvers')?'silvers':r.label.toLowerCase()} stocked`:`${r.n} new carp stocked`):r.why);if(r.ok){initShadows();save()}}
   else if(a==='sort')sortBy=v;
   else if(a==='fish'){stockView=+v;sellArm=null;renameId=null;$('stockPanel').scrollTop=0}
   else if(a==='back'){stockView=null;sellArm=null;renameId=null}
@@ -1672,7 +1788,7 @@ function frame(ts){
     if(ev.length){
       let msg=null,restock=false;
       for(const e of ev){
-        if(e.t==='catch'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg);let pan=0;if(sw){const [wx]=iso(sw.x,sw.y);pan=Math.max(-.8,Math.min(.8,((wx-cam.x)*z)/(W/2)*.8))}Snd.event(e,Sim.s.speed,pan)}else Snd.event(e,Sim.s.speed);
+        if(e.t==='catch'||e.t==='catchSp'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg);let pan=0;if(sw){const [wx]=iso(sw.x,sw.y);pan=Math.max(-.8,Math.min(.8,((wx-cam.x)*z)/(W/2)*.8))}Snd.event(e,Sim.s.speed,pan)}else Snd.event(e,Sim.s.speed);
         if(e.t==='season'){const d=Sim.date();msg=`${d.season} has arrived · Year ${d.yr}`;restock=true}
         else if(e.t==='spawn'){msg='The carp have spawned. Net the lake to see how many young fish made it';restock=true}
         else if(e.t==='reopen')msg='Netting is finished and the lake is open again';
@@ -1695,6 +1811,7 @@ function frame(ts){
         else if(e.t==='poachCaught')msg='Your bailiff caught poachers in the night';
         else if(e.t==='quit')msg="Your receptionist quit. They weren't being paid";
         else if(e.t==='noshow'){const sw=Sim.s.swims.find(w=>w.peg===e.b.peg);if(sw)addPop(sw,`${e.b.name} didn't show`,'info')}
+        else if(e.t==='catchSp'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg),nm=SPECIES[e.sp].n;if(sw)addPop(sw,`${nm} ${fmtLb(e.lb)}`,'fish');if(e.isRec&&e.lb>=2)msg=`New ${nm.toLowerCase()} record: ${fmtLb(e.lb)} to ${e.a.name} on peg ${e.a.peg}`}
         else if(e.t==='catch'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg),nm=e.f.name;
           if(sw)addPop(sw,`${nm?nm+' ':''}${fmtLb(e.rec.lb)}`,e.isRec?'rec':'fish');
           if(e.first)msg=`First carp on the bank: ${fishName(e.f)}, ${fmtLb(e.rec.lb)}, to ${e.a.name}`;

@@ -104,6 +104,14 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - Poachers are tapped to chase them off, and the game slows to 1× when they or a tip-off appear.
 - Builds should be checked in headless Chrome or Playwright screenshots, and balance by simulating years in Node.
 
+## Other species (roach, rudd, bream, perch, pike, barbel)
+- Carp stay as individual fish in `s.fish`. Other species live in shoals: `s.shoals=[{id,sp,n,lb,pot,age,seen}]`, one per stocking batch or summer spawn. Rules are in `SPECIES` (Sim); art is `SPA` and `speciesSVG(key,w,id)` (VIEW), drawn in the same cartoon style as `carpSVG`.
+- Packs (in `PACKS` with a `mix`): Silvers (50: 22 roach, 16 rudd, 12 bream, £300), Silvers × 100 (£550), Perch (5, £200), Barbel (3, £650), Pike (2, £450).
+- Daily: `predation()` then `shoalDaily()` (growth, natural deaths). Pike eat fish under 20% of their own weight, small carp included (removed silently from `s.fish`); perch eat fish under 8oz. Predators only grow well while there's prey. `shoalSpawn()` runs with the carp spawn in summer; barbel don't breed.
+- Shoals add to lake biomass and to the bite rate. `hook()` picks carp or a shoal by weight (`SPECIES[sp].bite` per fish). Other-species catches go in `a.catches` with `sp`, set `records.sp[sp]`, and fire a `catchSp` event (pop + bite alarm). They don't count toward carp records, carp-caught stats or blanks, but they lift reviews a little (a 10lb+ fish lifts them more).
+- The Stock screen shows last-counted numbers (`g.seen`, set on stocking and netting). The netting survey lists the other species.
+- Sim (stock policy, 2× silvers, perch, pike, barbel): roach fall from about 45 to about 20 over 4 years with a pike in, versus about 36 without.
+
 ## Balance notes (from simulated years, 6 swims)
 - Default prices bring in about £4–5k profit a year at about 2.5–3 stars, from about 300 visits and about 250–300 catches a year, *if the player stocks the lake* (the `stock` policy: net on day 1, then 2 Singles + 2 Doubles packs, about £3.7k). Roughly 55–60% of sessions blank.
 - A player who never stocks (the `tend` policy) still gets about 220–300 visits a year and £3.5–4.5k profit from the 7–10 starting fish, but blanks run at 60–70% and reputation drifts to around 1.5–2.5 stars. So new games aren't starved, but stocking pays.
