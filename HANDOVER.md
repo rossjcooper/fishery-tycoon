@@ -107,6 +107,12 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - Poachers are tapped to chase them off, and the game slows to 1× when they or a tip-off appear.
 - Builds should be checked in headless Chrome or Playwright screenshots, and balance by simulating years in Node.
 
+## Stock screen layout
+- Top tiles, then a "Buy fish from the farm" button that opens the Fish farm sheet (`#shop`, `renderShop`/`openShop`) with carp packs and other-species packs.
+- Net the lake, stocking level and feeding programme come next.
+- **Specimens:** every specimen you know about from any species, one row per fish, biggest first. That's named carp or carp of 20lb+ (tap for the detail page), plus other-species fish at or over `SPECIES[sp].spec`, one row each from `g.seen`.
+- **The rest of the stock:** one summary row per species for everything that isn't a specimen, giving the count, average and biggest. The Carp row opens the "All carp" view (`stockView='carp'`, `carpListHTML`), which has the old sortable list of individual carp. A carp's detail page goes back to wherever you came from (`stockFrom`).
+
 ## Netting and selling
 - Netting the lake (`Sim.net()`, £200, closes the lake for 24 hours) opens the Netting results sheet (`renderNet`/`openNet`). It lists every carp and every shoal of other species, biggest first, with sell buttons. Fry under 0.1lb are only counted.
 - Fish can only be sold while the netting closure lasts (`Sim.canSellNet()`). The Stock screen shows "See the nets and sell fish" during it. There's no selling anywhere else: the carp detail page just says what the fish would fetch.

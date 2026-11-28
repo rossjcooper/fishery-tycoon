@@ -193,6 +193,10 @@ button:disabled{opacity:.45;cursor:default}
   <div class="ph"><h2>Stock</h2><button id="sClose">Close</button></div>
   <div id="sBody"></div>
 </div></div>
+<div class="modal sheet" id="shop"><div class="panel" id="shPanel">
+  <div class="ph"><h2>Fish farm</h2><button id="shClose">Close</button></div>
+  <div id="shBody"></div>
+</div></div>
 <div class="modal sheet" id="netres"><div class="panel" id="nrPanel">
   <div class="ph"><h2>Netting results</h2><button id="nrClose">Done</button></div>
   <div id="nrBody"></div>
@@ -1472,11 +1476,12 @@ function carpSVG(f,w){
 <path d="M151 46.5q-4 3-8 1.8" stroke="#3a2614" stroke-width="1.1" fill="none"/>
 <path d="M147.5 48.5q2.5 5-1.5 9M143.5 48.6q-.5 3.5-3.5 5.5" stroke="${shadeHex(col,-.4)}" stroke-width="1" fill="none" stroke-linecap="round"/></svg>`;
 }
-let stockView=null,sortBy='lb',sellArm=null,renameId=null,netArm=false;
+let stockFrom=null,stockView=null,sortBy='lb',sellArm=null,renameId=null,netArm=false;
 const SORTS={lb:['Weight',(a,b)=>seenLb(b)-seenLb(a)],name:['Name',(a,b)=>fishName(a).localeCompare(fishName(b))],age:['Age',(a,b)=>b.age-a.age],new:['Newest',(a,b)=>b.stocked-a.stocked||b.id-a.id]};
 function seg(act,cur,opts){return `<div class="seg">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" class="${String(v)===String(cur)?'on':''}">${l}</button>`).join('')}</div>`}
 function renderStock(){
   const s=Sim.s,c=Sim.cond(),b=$('sBody');
+  if(stockView==='carp'){b.innerHTML=carpListHTML();return}
   if(stockView!=null){const f=s.fish.find(x=>x.id===stockView&&x.seen);if(f){b.innerHTML=detailHTML(f);requestAnimationFrame(()=>drawGraph(f));const ip=$('rnIn');if(ip){ip.focus();ip.select()}return}stockView=null}
   const kn=Sim.known(),big=biggest(),sot=Object.values(Sim.shoalTotals(true)),obio=sot.reduce((a,t)=>a+t.lb,0),cbio=kn.reduce((a,f)=>a+seenLb(f),0),kbio=cbio+obio,kratio=kbio/LAKE.acres/(LAKE.carry*(1+.3*s.feed)),st=!kn.length&&!sot.length?['Unknown','#b8cbbd']:kratio<.6?['Comfortable','#8be07a']:kratio<.85?['Busy','#f2c14e']:['Overstocked','#ff7a66'];
   const speed=c.tf*FEED[s.feed].food*Math.min(1,c.dens),sp=speed===0?'None':speed<.35?'Slow':speed<.7?'Steady':'Fast';
@@ -1487,6 +1492,7 @@ function renderStock(){
 <div class="tile"><b>${big?fmtLb(seenLb(big)):'Unknown'}</b><span>Biggest${big?' known: '+esc(fishName(big)):' known carp'}</span></div>
 <div class="tile"><b>${Math.round(c.T)}° water</b><span>${activity(c)}</span></div>
 <div class="tile"><b>${sp}</b><span>Growth right now</span></div></div>
+<button data-act="shop" class="go" style="width:100%;margin-top:10px">Buy fish from the farm</button>
 <h4>Net the lake</h4><div class="tile" style="${closed?'border:2px solid #f2c14e':''}">${closed?`<b style="color:#f2c14e">Closed for netting</b><span>The lake reopens at ${hourLabel(s.closed.until)}. Results are in your inbox. Until then the fish are in the nets, so you can sell any you like.</span><button data-act="netres" class="go" style="margin-top:8px;width:100%">See the nets and sell fish</button>`
 :P?`<b style="color:#ff9a8a">Close the lake for ${NET.hours} hours?</b><span>Netting costs ${money(NET.cost)} and shows you every carp in the lake. No one can fish until ${hourLabel(P.c.until)}.</span>
 ${P.anglers.length||P.bookings.length||P.requests.length?`<ul class="note" style="margin:8px 0 0;padding-left:18px">${P.anglers.length?`<li>${P.anglers.length} angler${P.anglers.length>1?'s':''} on the bank will be sent home and refunded (${P.anglers.map(a=>esc(a.name)).join(', ')}).</li>`:''}${P.bookings.length?`<li>${P.bookings.length} booking${P.bookings.length>1?'s':''} will be cancelled: ${P.bookings.map(q=>`${esc(q.name)}, peg ${q.peg}, ${sessionLabel(q)}`).join('; ')}.</li>`:''}${P.requests.length?`<li>${P.requests.length} booking request${P.requests.length>1?'s':''} for those dates will be turned down.</li>`:''}</ul><span style="color:#ff9a8a">Cancelling on anglers hurts your reputation.</span>`:'<span>Nobody is booked in, so no one will be let down.</span>'}
@@ -1497,16 +1503,23 @@ ${P.anglers.length||P.bookings.length||P.requests.length?`<ul class="note" style
 <div class="tiles" style="margin-top:8px">${FEED.map((f,i)=>`<div class="tile" style="${s.feed===i?'outline:2px solid var(--acc)':''}"><b style="font-size:17px">${f.n}</b><span>${i===0?'No growth, fewer young fish, but carp bite more. Fish start dying after '+STARVE+' days unfed.':i===1?'Steady growth, normal spawning and bites.':'Fastest growth and most young fish, but full carp bite less.'}</span></div>`).join('')}</div>
 ${s.feed===0?`<div class="tile" style="margin-top:8px;border:2px solid ${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}"><b style="color:${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}">${(s.unfed||0)>=STARVE?'Starving':`${Math.max(0,STARVE-(s.unfed||0))} days until starving`}</b><span>Unfed for ${s.unfed||0} day${s.unfed===1?'':'s'}.</span></div>`:''}
 <p class="note" style="margin-top:6px">Carp only grow when the water is above 8°, so they put on weight from spring to autumn.</p>
-<h4>Buy carp from the fish farm</h4><div class="packs">${PACKS.filter(p=>!p.mix).map(p=>`<div class="pack"><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
-<h4>Buy other species</h4><div class="packs">${PACKS.filter(p=>p.mix).map(p=>`<div class="pack"><div class="pk-art">${p.mix.map(([k])=>speciesSVG(k,p.mix.length>1?60:96,'pk'+p.id)).join('')}</div><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
-<h4>Other species</h4>${(()=>{const ot=Sim.shoalTotals(true),ks=Object.keys(SPECIES).filter(k=>ot[k]);return ks.length?`<div class="list">${ks.map(k=>{const t=ot[k];return `<div class="row">${speciesSVG(k,84,'ls')}<span><span class="n">${SPECIES[k].n}</span><span class="v">About ${t.n} · average ${fmtLb(t.lb/t.n)}</span></span><span class="w">${fmtLb(t.big)}<small class="mt">biggest</small></span></div>`}).join('')}</div><p class="note" style="margin-top:6px">Counts are from when you last stocked or netted. ${ot.pike?'Pike eat fish under a fifth of their own weight, small carp included. ':''}${ot.perch?'Perch pick off tiny fish under 8oz. ':''}Silvers breed in summer, so numbers change between nettings.</p>`:'<p class="note">No other species that you know of. Stock some above, or net the lake to see what is in there.</p>'})()}
-<h4>Carp you know about</h4>${seg('sort',sortBy,Object.entries(SORTS).map(([k,v])=>[k,v[0]]))}
-<p class="note" style="margin-top:6px">Weights are from when each carp was last seen. ${s.lastNet==null?'There may be carp in here you have never seen.':'Fish grow, die and spawn between nettings.'}</p>
-<div class="list" style="margin-top:8px">${fish.map(f=>{const t=trendOz(f);return `<button class="row" data-act="fish" data-v="${f.id}">${carpSVG({...f,lb:seenLb(f)},84)}<span><span class="n">${rank.get(f.id)}. ${esc(fishName(f))}</span><span class="v">${VAR[f.var].n} · ${seenLabel(f)}</span></span><span class="w">${fmtLb(seenLb(f))}${t==null?'':`<small class="${t<0?'dn':''}">${t>=0?'+':''}${t}oz since last seen</small>`}</span></button>`}).join('')||'<p class="note">No carp seen yet. Net the lake, wait for anglers to catch some, or stock your own above.</p>'}</div>`;
+<h4>Specimens</h4>${(()=>{const L=[];
+  for(const f of kn)if(f.name||seenLb(f)>=20)L.push({lb:seenLb(f),h:`<button class="row" data-act="fish" data-v="${f.id}">${carpSVG({...f,lb:seenLb(f)},84)}<span><span class="n">${esc(fishName(f))}</span><span class="v">${VAR[f.var].n} carp · ${seenLabel(f)}</span></span><span class="w">${fmtLb(seenLb(f))}</span></button>`});
+  for(const g of s.shoals){const S=SPECIES[g.sp];if(!g.seen||g.seen.lb<S.spec)continue;for(let i=0;i<g.seen.n;i++)L.push({lb:g.seen.lb,h:`<div class="row">${speciesSVG(g.sp,84,'sp'+g.id)}<span><span class="n">${S.n}</span><span class="v">Last counted ${agoLabel(g.seen.day)}</span></span><span class="w">${fmtLb(g.seen.lb)}</span></div>`})}
+  return L.length?`<div class="list">${L.sort((a,b)=>b.lb-a.lb).map(x=>x.h).join('')}</div>`:'<p class="note">No specimens yet. Carp count from 20lb (or once they have a name). Other species have their own mark, such as 2lb for a roach or 20lb for a pike.</p>'})()}
+<h4>The rest of the stock</h4>${(()=>{const rows=[],cs=kn.filter(f=>!(f.name||seenLb(f)>=20));
+  if(cs.length){const w=cs.map(seenLb);rows.push(`<button class="row" data-act="allcarp">${carpSVG({...cs.reduce((m,f)=>seenLb(f)>seenLb(m)?f:m),lb:w.reduce((a,b)=>a+b,0)/w.length},84)}<span><span class="n">Carp ›</span><span class="v">${cs.length} · average ${fmtLb(w.reduce((a,b)=>a+b,0)/w.length)}</span></span><span class="w">${fmtLb(Math.max(...w))}<small class="mt">biggest</small></span></button>`)}
+  const ot={};for(const g of s.shoals){const v=g.seen;if(!v||v.lb>=SPECIES[g.sp].spec)continue;const t=ot[g.sp]??={n:0,lb:0,big:0};t.n+=v.n;t.lb+=v.n*v.lb;t.big=Math.max(t.big,v.lb)}
+  for(const k of Object.keys(SPECIES))if(ot[k]){const t=ot[k];rows.push(`<div class="row">${speciesSVG(k,84,'ls')}<span><span class="n">${SPECIES[k].n}</span><span class="v">About ${t.n} · average ${fmtLb(t.lb/t.n)}</span></span><span class="w">${fmtLb(t.big)}<small class="mt">biggest</small></span></div>`)}
+  return rows.length?`<div class="list">${rows.join('')}</div><p class="note" style="margin-top:6px">Weights and counts are from when you last saw them: stocking, netting or a capture. ${s.lastNet==null?'There may be fish in here you have never seen. ':''}${Object.keys(ot).length||s.shoals.length?'Pike eat fish under a fifth of their own weight and perch eat fish under 8oz, and silvers breed in summer, so numbers change between nettings.':''}</p>`:'<p class="note">Nothing seen yet. Net the lake, wait for anglers to catch some, or buy fish from the farm.</p>'})()}`;
 }
+function carpListHTML(){const s=Sim.s,kn=Sim.known(),fish=[...kn].sort(SORTS[sortBy][1]),rank=new Map([...kn].sort((a,b)=>seenLb(b)-seenLb(a)).map((f,i)=>[f.id,i+1]));
+  return `<button data-act="back">‹ Stock</button><h2 style="margin:12px 0 0">All carp</h2><h4>Carp you know about</h4>${seg('sort',sortBy,Object.entries(SORTS).map(([k,v])=>[k,v[0]]))}
+<p class="note" style="margin-top:6px">Weights are from when each carp was last seen. ${s.lastNet==null?'There may be carp in here you have never seen.':'Fish grow, die and spawn between nettings.'}</p>
+<div class="list" style="margin-top:8px">${fish.map(f=>{const t=trendOz(f);return `<button class="row" data-act="fish" data-v="${f.id}">${carpSVG({...f,lb:seenLb(f)},84)}<span><span class="n">${rank.get(f.id)}. ${esc(fishName(f))}</span><span class="v">${VAR[f.var].n} · ${seenLabel(f)}</span></span><span class="w">${fmtLb(seenLb(f))}${t==null?'':`<small class="${t<0?'dn':''}">${t>=0?'+':''}${t}oz since last seen</small>`}</span></button>`}).join('')||'<p class="note">No carp seen yet. Net the lake, wait for anglers to catch some, or buy some from the farm.</p>'}</div>`;}
 function detailHTML(f){
   const lb=seenLb(f),v=Math.round(lb*15);
-  return `<button data-act="back">‹ All carp</button>
+  return `<button data-act="back">‹ ${stockFrom==='carp'?'All carp':'Stock'}</button>
 <div class="fishbig" style="margin-top:10px">${carpSVG(f,320)}</div>
 ${renameId===f.id?`<form class="rn" data-v="${f.id}"><input id="rnIn" maxlength="24" value="${esc(f.name)}" placeholder="New name" aria-label="New name" autocomplete="off" enterkeyhint="done"><button class="go">Save</button><button type="button" data-act="rncancel">Cancel</button></form>`
 :`<div class="tt"><h2>${esc(fishName(f))}</h2>${f.name||lb>=LAKE.nameAt?`<button data-act="rename" data-v="${f.id}">Rename</button>`:''}</div>`}
@@ -1708,16 +1721,26 @@ $('sBody').onclick=e=>{
   else if(a==='netcancel')netArm=false;
   else if(a==='netgo'){netArm=false;const r=Sim.net();if(!r.ok)toast(r.why);else{toast(r.n?`Netted ${r.n} carp. The lake reopens in ${NET.hours} hours`:'The nets came back empty');initShadows();save();openNet()}}
   else if(a==='netres'){$('stock').classList.remove('open');netSold=0;openNet();return}
-  else if(a==='buy'){const r=Sim.buy(v);toast(r.ok?(r.label?`${r.n} ${v.startsWith('silvers')?'silvers':r.label.toLowerCase()} stocked`:`${r.n} new carp stocked`):r.why);if(r.ok){initShadows();save()}}
   else if(a==='sort')sortBy=v;
-  else if(a==='fish'){stockView=+v;sellArm=null;renameId=null;$('stockPanel').scrollTop=0}
-  else if(a==='back'){stockView=null;sellArm=null;renameId=null}
+  else if(a==='fish'){stockFrom=stockView==='carp'?'carp':null;stockView=+v;sellArm=null;renameId=null;$('stockPanel').scrollTop=0}
+  else if(a==='allcarp'){stockView='carp';stockFrom=null;$('stockPanel').scrollTop=0}
+  else if(a==='back'){stockView=stockView!=='carp'&&stockFrom==='carp'?'carp':null;stockFrom=null;sellArm=null;renameId=null;$('stockPanel').scrollTop=0}
+  else if(a==='shop'){openShop();return}
   else if(a==='rename')renameId=+v;
   else if(a==='rncancel')renameId=null;
   renderStock();info();
 };
 $('sBody').onsubmit=e=>{e.preventDefault();const r=Sim.rename(+e.target.dataset.v,$('rnIn').value);if(!r.ok){toast(r.why);return}renameId=null;save();toast(`Renamed to ${r.name}`);renderStock();info()};
 const stockOpen=()=>$('stock').classList.contains('open');
+// Fish farm: buying stock lives in its own sheet.
+function renderShop(){const s=Sim.s;$('shBody').innerHTML=`<p class="note" style="margin-top:0">You have ${money(s.money)}. New fish go straight into the lake, and you'll know their sizes from the delivery note.</p>
+<h4>Carp</h4><div class="packs">${PACKS.filter(p=>!p.mix).map(p=>`<div class="pack"><div class="pk-art">${carpSVG({id:p.id.length*31,var:'mirror',lb:(p.lb[0]+p.lb[1])/2},96)}</div><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
+<h4>Other species</h4><div class="packs">${PACKS.filter(p=>p.mix).map(p=>`<div class="pack"><div class="pk-art">${p.mix.map(([k])=>speciesSVG(k,p.mix.length>1?60:96,'pk'+p.id)).join('')}</div><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>`}
+function openShop(){renderShop();$('shop').classList.add('open');$('shPanel').scrollTop=0}
+$('shBody').onclick=e=>{const b=e.target.closest('[data-act=buy]');if(!b||b.disabled)return;const v=b.dataset.v,r=Sim.buy(v);
+  toast(r.ok?(r.label?`${r.n} ${v.startsWith('silvers')?'silvers':r.label.toLowerCase()} stocked`:`${r.n} new carp stocked`):r.why);if(r.ok){initShadows();save();hud()}renderShop();if(stockOpen())renderStock();info()};
+$('shClose').onclick=()=>$('shop').classList.remove('open');
+$('shop').onclick=e=>{if(e.target.id==='shop')$('shop').classList.remove('open')};
 // Netting results: every fish in the nets, sold one by one while the lake is closed for netting.
 let netSold=0,sellPend=null;
 function renderNet(){
