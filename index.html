@@ -311,6 +311,8 @@ const AER={cost:600,run:.5},SEC={gate:{n:'Locked gate',cost:300,mult:.75},cctv:{
 const SIDES=['North','East','South','West'];
 const satDO=T=>14.62-.3898*T+.006969*T*T-.00005896*T*T*T;
 const ANG_FIRST=['Dave','Steve','Gaz','Mick','Lee','Tom','Jack','Rob','Paul','Chris','Sam','Ben','Kev','Andy','Dan','Mark','Pete','Rich','Jo','Emma','Sophie','Kate','Al','Terry','Nick','Wayne','Jamie','Ollie','Craig','Shaun','Lou','Bex'];
+// Angler styles. Carp anglers fish two rods on bite alarms and book any ticket; float anglers fish one stick float rod, day tickets only, and mostly catch silvers and perch.
+const STYLES={carp:{n:'Carp angler',pref:{}},float:{n:'Float angler',pref:{roach:3,rudd:3,bream:1.6,perch:2.5,carp:.25,barbel:.3,pike:.15}}};
 const TICKETS={day:{n:'Day ticket',price:15},h24:{n:'24-hour session',price:25},h48:{n:'48-hour session',price:45}};
 const BASE_PRICE={day:15,h24:25,h48:45},NIGHTS={day:1,h24:1,h48:2},DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],RECEPTION=25;
 const CATS={tickets:'Ticket sales',fishSales:'Fish sold',feed:'Feeding',bills:'Rates, insurance and upkeep',staff:'Staff wages',equipment:'Equipment',power:'Aerator power',repairs:'Fence repairs',stocking:'New stock',netting:'Netting',building:'Building'};
@@ -657,6 +659,8 @@ const Sim={
   pickType(r,day){const si=this.date(day).si,q=r();return si===3?(q<.7?'day':'h24'):si===1?(q<.3?'day':q<.65?'h24':'h48'):(q<.45?'day':q<.8?'h24':'h48')},
   covers(startDay,type,day){return day>=startDay&&day<startDay+NIGHTS[type]},
   taken(peg,day,type='day',ignore){const s=this.s;for(let k=0;k<NIGHTS[type];k++){const D=day+k;if(s.bookings.some(b=>b.peg===peg&&this.covers(b.day,b.type,D)))return true;if(s.requests.some(q=>q.id!==ignore&&q.peg===peg&&this.covers(q.day,q.type,D)))return true;if(s.anglers.some(a=>a.peg===peg&&this.covers(Math.floor(a.arrive/24),a.type,D)))return true}return false},
+  // Share of day-ticket anglers who fish the float: more with a good head of silvers and perch.
+  floatShare(){const s=this.s,n=s.shoals.reduce((a,g)=>a+(g.sp!=='carp'&&g.lb>=.1?g.n:0),0)+s.fish.filter(f=>f.sp==='perch'||f.sp==='bream'||f.sp==='roach'||f.sp==='rudd').length;return .08+.5*Math.min(1,n/150)},
   newAngler(r){return{name:`${ANG_FIRST[r()*ANG_FIRST.length|0]} ${String.fromCharCode(65+(r()*26|0))}.`,skill:+(.5+r()).toFixed(2),col:r()*360|0}},
   hourly(ev){
     const s=this.s,h=Math.round(s.min/60)%24,now=s.day*24+h,w=this.weather(),d=this.date();
@@ -668,8 +672,8 @@ const Sim={
       if(bad){const pick=a=>a[r()*a.length|0];s.reviews.unshift({name:q.name,stars:r()<.6?1:2,text:pick(['Asked to book and never heard back. Went elsewhere.','Sent a booking request days ago. No reply. Poor.','Couldn\'t get an answer about a swim. Won\'t bother again.','Nobody replied to my booking. Shocking service.']),day:s.day,peg:q.peg,missed:true});if(s.reviews.length>30)s.reviews.pop()}
       s.rep=Math.max(0,s.rep-(bad?1.2:.2));this.yearStats().missed=(this.yearStats().missed||0)+1;ev.push({t:'expired',q,bad});return false});
     if(h>=8&&h<=20&&!s.shut)for(let D=s.day+1;D<=s.day+10;D++)for(const sw of s.swims){
-      const type=this.pickType(r,D);if(this.taken(sw.peg,D,type))continue;if(s.closed&&this.hitsClosure({day:D,type,hour:8}))continue;
-      if(r()<this.baseDemand(D)*this.priceFactor(type,D)*.12/13){const q={id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:D,type,fee:this.priceOn(type,D),hour:8+(r()*4|0),value:this.fair(type,D)/Math.max(1,this.priceOn(type,D)),expires:Math.min(now+36,D*24)};
+      const fl=r()<this.floatShare()*.6,type=fl?'day':this.pickType(r,D);if(this.taken(sw.peg,D,type))continue;if(s.closed&&this.hitsClosure({day:D,type,hour:8}))continue;
+      if(r()<this.baseDemand(D)*this.priceFactor(type,D)*.12/13){const q={id:s.nextAngler++,...this.newAngler(r),st:fl?'float':'carp',peg:sw.peg,day:D,type,fee:this.priceOn(type,D),hour:8+(r()*4|0),value:this.fair(type,D)/Math.max(1,this.priceOn(type,D)),expires:Math.min(now+36,D*24)};
         if(s.autoAccept){s.bookings.push(q);delete q.expires;ev.push({t:'booked',b:q})}else{s.requests.push(q);ev.push({t:'request',q})}}
     }
     for(const b of s.bookings.filter(b=>b.day===s.day&&b.hour===h)){
@@ -681,21 +685,23 @@ const Sim={
     }
     if(h>=7&&h<=11&&!this.isClosed(now)&&!s.shut)for(const sw of s.swims){
       if(this.anglerAt(sw.peg)||s.bookings.some(b=>b.peg===sw.peg&&b.day===s.day))continue;
-      const type=r()<.7?'day':'h24';if(type==='h24'&&this.taken(sw.peg,s.day+1))continue;
-      if(r()<this.baseDemand(s.day)*this.priceFactor(type,s.day)*.06*(w.type==='Rain'||w.snowing?.4:1))this.arrive({id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:s.day,type,fee:this.priceOn(type,s.day),value:this.fair(type,s.day)/Math.max(1,this.priceOn(type,s.day)),walkin:true},now,ev);
+      const type=r()<.7?'day':'h24',st=type==='day'&&r()<this.floatShare()*1.3?'float':'carp';if(type==='h24'&&this.taken(sw.peg,s.day+1))continue;
+      if(r()<this.baseDemand(s.day)*this.priceFactor(type,s.day)*.06*(w.type==='Rain'||w.snowing?.4:1))this.arrive({id:s.nextAngler++,...this.newAngler(r),st,peg:sw.peg,day:s.day,type,fee:this.priceOn(type,s.day),value:this.fair(type,s.day)/Math.max(1,this.priceOn(type,s.day)),walkin:true},now,ev);
     }
     this.oxygen(h,w,ev);if(s.raid&&now>=s.raid.until)this.raidEnd(ev,r);if(h===1)this.poachCheck(ev,r);if(h===2)this.otterNight(ev,r);
     const c=this.cond(),r2=rng(s.seed+now*104729+3),wb=w.snowing?.7:WX_BITE[w.type]??1,dens=Math.min(1.2,Math.sqrt((s.fish.reduce((a,f)=>a+SPN(f).bite,0)+s.shoals.reduce((a,g)=>a+g.n*SPECIES[g.sp].bite,0))/25));
-    for(const a of s.anglers){const p=.075*Math.max(c.tf,.15)*todBite(h)*wb*dens*a.skill*FEED[s.feed].bite*(s.water.do<4?.3:1);if(r2()<p)this.hook(a,r2,ev)}
+    // Float anglers get far more bites, from whatever their float tackle suits (silvers and perch above all).
+    const FP=STYLES.float.pref,densF=Math.min(4,Math.sqrt((s.fish.reduce((a,f)=>a+(FP[spOf(f)]??1)*SPN(f).bite,0)+s.shoals.reduce((a,g)=>a+(g.lb>=.05?g.n*SPECIES[g.sp].bite*(FP[g.sp]??1):0),0))/25));
+    for(const a of s.anglers){const fl=a.st==='float';let p=.075*Math.max(c.tf,.15)*todBite(h)*wb*(fl?densF*9:dens)*a.skill*FEED[s.feed].bite*(s.water.do<4?.3:1);while(p>0){if(r2()<Math.min(1,p))this.hook(a,r2,ev);p-=1}}
   },
   arrive(b,now,ev){
-    const s=this.s,a={id:b.id,name:b.name,peg:b.peg,type:b.type,skill:b.skill,col:b.col,fee:b.fee,value:b.value,arrive:now,leave:b.type==='day'?s.day*24+18:(s.day+NIGHTS[b.type])*24+9,catches:[]};
+    const s=this.s,a={id:b.id,name:b.name,peg:b.peg,type:b.type,st:b.st||'carp',skill:b.skill,col:b.col,fee:b.fee,value:b.value,arrive:now,leave:b.type==='day'?s.day*24+18:(s.day+NIGHTS[b.type])*24+9,catches:[]};
     s.anglers.push(a);this.pay(b.fee,'tickets');const ys=this.yearStats();ys.sessions++;ys.income+=b.fee;ev.push({t:'arrive',a,fee:b.fee});
   },
   hook(a,r,ev){
-    const s=this.s,pool=s.fish;
-    let tot=0;const ws=pool.map(f=>{const S=SPN(f),x=S.bite*(1-(f.wary||0))*(1.25-Math.min(1,f.lb/(S.pot[1]*1.15)))*Math.max(.2,f.health);tot+=x;return x});
-    const gw=s.shoals.map(g=>g.lb<.12?0:g.n*SPECIES[g.sp].bite),gt=gw.reduce((a,b)=>a+b,0);if(!tot&&!gt)return;
+    const s=this.s,pool=s.fish,P=STYLES[a.st||'carp'].pref,fl=a.st==='float';
+    let tot=0;const ws=pool.map(f=>{const S=SPN(f),x=(P[spOf(f)]??1)*S.bite*(1-(f.wary||0))*(1.25-Math.min(1,f.lb/(S.pot[1]*1.15)))*Math.max(.2,f.health);tot+=x;return x});
+    const gw=s.shoals.map(g=>g.lb<(fl?.05:.12)?0:g.n*SPECIES[g.sp].bite*(P[g.sp]??1)),gt=gw.reduce((a,b)=>a+b,0);if(!tot&&!gt)return;
     let f=null,sp,lb;
     if(r()*(tot+gt)>=tot){let q=r()*gt,j=0;while(q>gw[j]&&j<gw.length-1){q-=gw[j];j++}const g=s.shoals[j];sp=g.sp;lb=+Math.max(.06,g.lb*(.75+r()*.5)).toFixed(3)}
     else{let q=r()*tot,i=0;while(q>ws[i]&&i<ws.length-1){q-=ws[i];i++}f=pool[i];sp=spOf(f);lb=+Math.max(.2,f.lb+(r()-.5)*.25*Math.min(1,f.lb/4)).toFixed(3);
@@ -712,11 +718,13 @@ const Sim={
   depart(a,ev,d){
     const s=this.s,n=a.catches.length,bf=n?a.catches.reduce((m,c)=>c.lb>m.lb?c:m):null,big=n?bf.lb:0,spec=a.catches.some(c=>c.lb>=SPECIES[c.sp||'carp'].spec);
     const v=a.value??1,pv=v<.7?-.14:v<.85?-.08:v<.95?-.03:v>=1.5?.18:v>=1.25?.13:v>=1.1?.07:0;
-    const sc=(n?.66+.08*Math.min(3,n)+(spec?.12:0):(d.si===3?.5:.44))+pv;
+    const fl=a.st==='float',ne=fl?n/5:n;
+    const sc=(n?.66+.08*Math.min(3,ne)+(spec?.12:0):(d.si===3?.5:.44))+pv;
     s.rep=Math.max(0,Math.min(100,s.rep+(sc-.44-s.rep/250)*1.5));if(!n)this.yearStats().blanks++;
     const bfish=n&&bf.fid!=null&&s.fish.find(f=>f.id===bf.fid),bsp=n?SPECIES[bf.sp||'carp'].n.toLowerCase():'';
     const st=Math.max(n?1:2,Math.min(5,Math.round(1+(sc-.2)*5.5))),r=rng(s.seed+a.id*31),pick=arr=>arr[r()*arr.length|0];
-    let t1=n?(bfish&&bfish.name?pick([`Had ${bfish.name} at ${fmtLb(big)}! What a fish.`,`Banked ${bfish.name}, a ${fmtLb(big)} ${bsp}. Buzzing.`]):spec?pick([`A ${fmtLb(big)} ${bsp}! Specimen of a lifetime.`,`Specimen ${bsp} at ${fmtLb(big)}. Made my year.`]):n>=3?pick([`${n} fish, best a ${fmtLb(big)} ${bsp}. Brilliant session.`,`Kept the alarms going. ${n} fish.`]):pick([`${n===1?'One':'Two'} fish, best a ${fmtLb(big)} ${bsp}. Lovely few days.`,`Banked a ${fmtLb(big)} ${bsp}. Happy with that.`])):
+    let t1=fl?(n?(spec?pick([`A specimen ${bsp} on the float, ${fmtLb(big)}! Made my year.`,`Specimen ${bsp} at ${fmtLb(big)} on the stick float. Magic.`]):n>=15?pick([`${n} fish on the float, best a ${fmtLb(big)} ${bsp}. Never stopped.`,`Bagged up. ${n} fish, the float kept going under all day.`]):n>=5?pick([`${n} fish on the float, best a ${fmtLb(big)} ${bsp}. Nice day.`,`Steady day on the stick float, ${n} fish.`]):pick([`Only ${n} on the float, best a ${fmtLb(big)} ${bsp}. Slow going.`,`Hard work. ${n} fish all day.`])):
+      pick(['Never saw the float go under.','Fed all day and not a single bite.','Blanked on the float. Where are the silvers?'])):n?(bfish&&bfish.name?pick([`Had ${bfish.name} at ${fmtLb(big)}! What a fish.`,`Banked ${bfish.name}, a ${fmtLb(big)} ${bsp}. Buzzing.`]):spec?pick([`A ${fmtLb(big)} ${bsp}! Specimen of a lifetime.`,`Specimen ${bsp} at ${fmtLb(big)}. Made my year.`]):n>=3?pick([`${n} fish, best a ${fmtLb(big)} ${bsp}. Brilliant session.`,`Kept the alarms going. ${n} fish.`]):pick([`${n===1?'One':'Two'} fish, best a ${fmtLb(big)} ${bsp}. Lovely few days.`,`Banked a ${fmtLb(big)} ${bsp}. Happy with that.`])):
       d.si===3?pick(['Blanked, but it is winter. Nice quiet spot.','Tough going in the cold.']):pick(['Blanked. The fish just were not having it.','Not a bleep all session.','Nothing for me this time.']);
     const t2=v<.85?pick(['Bit pricey for what it is.','Tickets are steep.']):v>=1.5?pick(['Bargain ticket, will be back.','Can\'t believe how cheap it is.']):v>=1.1?pick(['Great value ticket.','Cheap for the quality.']):'';
     s.reviews.unshift({name:a.name,stars:st,text:(t1+' '+t2).trim(),day:s.day,peg:a.peg});if(s.reviews.length>30)s.reviews.pop();
@@ -874,13 +882,18 @@ function drawSwim(sw){
   if(a){
     const [ux,uy]=(()=>{const [x,y]=iso(G.dx,G.dy),l=Math.hypot(x,y)||1;return[x/l,y/l]})();
     ctx.lineWidth=1.3;
-    for(const v of [-.14,.14]){const [x0,y0]=isoE(...G.at(L*.75,v),EL+1);
+    if(a.st==='float'){const [x0,y0]=isoE(...G.at(-.05,.06),EL+1),[fx,fy]=isoE(...G.at(L+1.15,.06)),bob=Math.sin(performance.now()/420+sw.peg)*.6;
+      ctx.strokeStyle='rgba(235,235,235,.45)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(x0+ux*34,y0+uy*34-22);ctx.lineTo(fx,fy-1+bob);ctx.stroke();
+      ctx.strokeStyle='#2a2a2a';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x0+2,y0-12);ctx.lineTo(x0+ux*34,y0+uy*34-22);ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,.5)';ctx.beginPath();ctx.ellipse(fx,fy+bob,2.6,1.1,0,0,7);ctx.fill();ctx.fillStyle='#ff5a1f';ctx.fillRect(fx-.8,fy-3.2+bob,1.6,3)}
+    else for(const v of [-.14,.14]){const [x0,y0]=isoE(...G.at(L*.75,v),EL+1);
       ctx.strokeStyle='#cfcfcf';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0,y0-4);ctx.stroke();
       ctx.strokeStyle='#1f1f1f';ctx.beginPath();ctx.moveTo(x0-ux*6,y0-uy*6-2);ctx.lineTo(x0+ux*22,y0+uy*22-14);ctx.stroke();
       ctx.fillStyle=v<0?'#e8432e':'#3aa0ff';ctx.fillRect(x0-1.2,y0-5.5,2.6,2.6)}
     if(!(night&&a.type!=='day')){
       const [cx,cy]=isoE(...G.at(-.12,.02),EL+1);
-      ctx.fillStyle='#2d2d2d';ctx.fillRect(cx-4,cy-6,8,6);ctx.fillStyle='#1d1d1d';ctx.fillRect(cx-4,cy-11,8,3);
+      if(a.st==='float'){ctx.fillStyle='#e9e6dc';ctx.fillRect(cx-5,cy-7,10,7);ctx.fillStyle='#2f6b3a';ctx.fillRect(cx-5,cy-8.5,10,2)}
+      else{ctx.fillStyle='#2d2d2d';ctx.fillRect(cx-4,cy-6,8,6);ctx.fillStyle='#1d1d1d';ctx.fillRect(cx-4,cy-11,8,3)}
       ctx.fillStyle=`hsl(${a.col} 35% 34%)`;ctx.beginPath();ctx.ellipse(cx,cy-10,4,6,0,0,7);ctx.fill();
       circ(cx,cy-18,3.2,'#e2b68e');
       ctx.fillStyle=Env.doy>=300||Env.doy<75?'#c33b2b':`hsl(${a.col} 30% 22%)`;ctx.beginPath();ctx.ellipse(cx,cy-19.5,3.4,2,0,Math.PI,0);ctx.fill();
@@ -1315,7 +1328,7 @@ const Snd=(()=>{
   }
   // Called for each event that advance() returns.
   function event(e,speed,pan){if(!ac||ac.state!=='running'||!cfg.on||!cfg.fx)return;
-    if(e.t==='catch'){if(speed===1)bite(e.a.peg,pan)}
+    if(e.t==='catch'){if(speed===1&&e.a.st!=='float')bite(e.a.peg,pan)}
     else if(e.t==='raidStart'){siren(3);next.raid=ac.currentTime+3}
     else if(e.t==='tip')chime();
     else if(e.t==='otterSigns'||e.t==='otterIn')otterWarn();
@@ -1376,7 +1389,7 @@ function info(){
   else if(!sel){const t=Sim.totals(),big=biggest(),kn=Sim.known().length;T=Sim.lakeName();P=`${Sim.isClosed()?`Closed for netting until ${hourLabel(s.closed.until)}. `:''}${kn?`${Sim.known().filter(isSpecSeen).length} specimen${Sim.known().filter(isSpecSeen).length===1?'':'s'} known. The biggest fish is ${fishName(big)}, a ${fmtLb(seenLb(big))} ${kindName(big)}`:'You don\'t know what fish are in here yet. Net the lake in Stock'}. ${s.anglers.length} angler${s.anglers.length===1?'':'s'} on the bank · ${s.swims.length} swim${s.swims.length===1?'':'s'} built · reputation ${stars(s.rep).toFixed(1)}★.${s.swims.length?'':' Build swims so anglers can visit.'}`}
   else{const t=sel,w=Sim.swimAt(t.x,t.y);
     if(w){const a=Sim.anglerAt(w.peg),dep=`Fishing into about ${Sim.fishingDepth(t.x,t.y).toFixed(1)} ft.`;
-      if(a){const n=a.catches.length,best=n?Math.max(...a.catches.map(c=>c.lb)):0;T=`Swim ${w.peg} · ${a.name}`;P=`${TICKETS[a.type].n}. ${n?`${n} fish so far, best ${fmtLb(best)}.`:'No fish yet.'} ${dep}`}
+      if(a){const n=a.catches.length,best=n?Math.max(...a.catches.map(c=>c.lb)):0;T=`Swim ${w.peg} · ${a.name}`;P=`${tkLabel(a)}. ${n?`${n} fish so far, best ${fmtLb(best)}.`:'No fish yet.'} ${dep}`}
       else{const nb=s.bookings.filter(b=>b.peg===w.peg).sort((x,y)=>x.day-y.day)[0];T=`Swim ${w.peg}`;P=`${Sim.isClosed()?'Closed for netting.':'Empty.'} ${nb?`Next booking: ${nb.name}, ${DOW[nb.day%7]} ${Sim.date(nb.day).season} ${Sim.date(nb.day).sd}.`:'No bookings yet.'} ${dep}`}}
     else if(t.t==='water'){T=t.reed?'Reedy margin':'Open water';P=`${t.depth.toFixed(1)} ft deep.${t.reed?' Fish like to patrol the reeds.':t.depth>7?' One of the deepest areas, where fish sit out the winter.':''}`}
     else if(t.hut){T='Fishery hut';P='Your office. The tackle shop and café come later.'}
@@ -1600,19 +1613,20 @@ function renderRecords(){
 <div class="tile"><b>${ys.sessions}</b><span>Angler visits this year</span></div>
 <div class="tile"><b>${ys.sessions?Math.round(ys.blanks/ys.sessions*100):0}%</b><span>Sessions that blanked</span></div>
 <div class="tile"><b>${money(ys.income)}</b><span>Ticket money this year</span></div></div>
-<h4>On the bank now</h4><div class="rl">${s.anglers.map(a=>{const n=a.catches.length,bc=n?a.catches.reduce((m,c)=>c.lb>m.lb?c:m):null;return `<div class="rr"><span class="k">${a.peg}</span><span><b>${esc(a.name)}</b><span>${TICKETS[a.type].n}</span></span><span class="w">${n?`${n} fish`:'–'}${n?`<span style="display:block;font:600 12px Inter,sans-serif">best ${fmtLb(bc.lb)} ${SPECIES[bc.sp||'carp'].n.toLowerCase()}</span>`:''}</span></div>`}).join('')||'<p class="note">Nobody is fishing right now.</p>'}</div>
+<h4>On the bank now</h4><div class="rl">${s.anglers.map(a=>{const n=a.catches.length,bc=n?a.catches.reduce((m,c)=>c.lb>m.lb?c:m):null;return `<div class="rr"><span class="k">${a.peg}</span><span><b>${esc(a.name)}</b><span>${tkLabel(a)}</span></span><span class="w">${n?`${n} fish`:'–'}${n?`<span style="display:block;font:600 12px Inter,sans-serif">best ${fmtLb(bc.lb)} ${SPECIES[bc.sp||'carp'].n.toLowerCase()}</span>`:''}</span></div>`}).join('')||'<p class="note">Nobody is fishing right now.</p>'}</div>
 ${Object.keys(R.vars||{}).length?`<h4>Carp records by variety</h4><div class="rl">${Object.keys(VAR).filter(k=>R.vars[k]).map(k=>recRow(R.vars[k],'•',VAR[k].n+': ')).join('')}</div>`:''}
 <h4>Top 10 captures</h4>${seg('recsp',recSp,[['all','All'],...Object.keys(SPECIES).filter(k=>R.top.some(r=>(r.sp||'carp')===k)).map(k=>[k,SPECIES[k].n])])}<div class="rl" style="margin-top:8px">${top.map((r,i)=>recRow(r,i+1)).join('')||'<p class="note">None yet.</p>'}</div>
 <h4>Latest catches</h4><div class="rl">${R.log.slice(0,15).map(r=>recRow(r,'•')).join('')||'<p class="note">None yet.</p>'}</div>
 <p class="note" style="margin-top:12px">Happy anglers raise your reputation, and a better reputation brings more anglers and lets you charge more. Read what they say under Business, Reviews.</p>`;
 }
+function tkLabel(q){return q.st==='float'?'Day ticket on the float':TICKETS[q.type].n}
 function sessionLabel(q){const d0=Sim.date(q.day),last=q.day+NIGHTS[q.type]-(q.type==='day'?1:0),d1=Sim.date(last);return q.type==='day'?`${d0.dn}, ${d0.season} ${d0.sd}`:`${d0.dn} ${d0.season} ${d0.sd} to ${d1.dn} ${d1.sd}`}
 function leftLabel(q){const hrs=Math.max(0,q.expires-(Sim.s.day*24+Math.floor(Sim.s.min/60)));return hrs>=24?`${Math.floor(hrs/24)}d ${hrs%24}h`:`${hrs}h`}
 function renderInbox(){
   const s=Sim.s,b=$('inBody');
   b.innerHTML=`<div class="tile" style="display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap"><span><b style="font-size:17px">Receptionist</b><span>${s.autoAccept?`Hired. Every request is accepted for you. Costs ${money(RECEPTION)} a day.`:`Hire one for ${money(RECEPTION)} a day and every booking request is accepted for you. Handy at 10× and 50×.`}</span></span>${seg('auto',s.autoAccept?1:0,[[0,'Not hired'],[1,'Hired']])}</div>
   <h4>Booking requests${s.requests.length?` (${s.requests.length})`:''}</h4>
-  <div class="rl">${s.requests.slice().sort((x,y)=>x.expires-y.expires).map(q=>{const peg=Sim.freePegFor(q);return `<div class="rqc"><span><b>${esc(q.name)}</b> wants a ${TICKETS[q.type].n.toLowerCase()}<span class="note" style="display:block">${sessionLabel(q)} · peg ${peg??q.peg}${peg!=null&&peg!==q.peg?` (asked for ${q.peg})`:''} · <b style="color:var(--ok)">${money(q.fee)}</b></span><span class="note" style="display:block;${(q.expires-(Sim.s.day*24+Math.floor(Sim.s.min/60)))<8?'color:#ff9a8a':''}">Answer within ${leftLabel(q)} or it's cancelled</span></span>
+  <div class="rl">${s.requests.slice().sort((x,y)=>x.expires-y.expires).map(q=>{const peg=Sim.freePegFor(q);return `<div class="rqc"><span><b>${esc(q.name)}</b> wants a ${tkLabel(q).toLowerCase()}<span class="note" style="display:block">${sessionLabel(q)} · peg ${peg??q.peg}${peg!=null&&peg!==q.peg?` (asked for ${q.peg})`:''} · <b style="color:var(--ok)">${money(q.fee)}</b></span><span class="note" style="display:block;${(q.expires-(Sim.s.day*24+Math.floor(Sim.s.min/60)))<8?'color:#ff9a8a':''}">Answer within ${leftLabel(q)} or it's cancelled</span></span>
     <div class="row2"><button data-act="acc" data-v="${q.id}" class="go" ${peg==null?'disabled':''}>${peg==null?'Fully booked':'Accept'}</button><button data-act="dec" data-v="${q.id}">Decline</button></div></div>`}).join('')||'<p class="note">No requests waiting. Anglers send them during the day, 8am to 8pm. Unanswered requests get cancelled, and most of those anglers leave a bad review.</p>'}</div>
   <div class="mh"><h4>Messages</h4>${s.inbox.length?'<button data-act="dismissAll" class="mclr">Dismiss all</button>':''}</div><div>${s.inbox.map(m=>`<div class="msg dx${m.read?'':' un'}"><i></i><div>${esc(m.text)}<span>${dayLabel(m.day)}, ${String(Math.floor(m.min/60)).padStart(2,'0')}:00</span></div><button class="mx" data-act="dismiss" data-v="${m.id}" aria-label="Dismiss">×</button></div>`).join('')||'<p class="note">Nothing yet.</p>'}</div>`;
 }

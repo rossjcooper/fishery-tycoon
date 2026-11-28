@@ -129,6 +129,12 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - Fish can only be sold while the netting closure lasts (`Sim.canSellNet()`). There's no selling anywhere else.
 - Prices: `SPECIES[sp].ppl` per lb (`fishPrice` for individuals, `shoalPrice` for shoals; a whole shoal sells with `sellShoal`). Specimens get a badge and a confirmation dialog (`#sellDlg`).
 
+## Angler styles
+- `STYLES` (Sim): carp anglers (the default) fish two rods on bite alarms and book any ticket. Float anglers (`a.st==='float'`) fish one stick float rod, book day tickets only, have no bivvy and no bite alarm sound, and sit on a seat box with a float on the water.
+- `Sim.floatShare()` sets how many day-ticket bookings and walk-ins are float anglers: about 8% on a carp-only lake, up to about 58% with 150+ silvers and perch.
+- Float anglers get their own bite rate from a density weighted by `STYLES.float.pref` (roach and rudd 3, perch 2.5, bream 1.6, carp and barbel about .3, pike .15), times 9, and can hook several fish an hour. `hook()` uses the same preferences to choose the fish. Their reviews judge numbers: five fish count like one carp.
+- Sim (stock policy plus 150 silvers and 10 perch, 3 years): float anglers average about 3.6 fish a session, blank about 12% and leave about 4.6 stars. Carp anglers are unchanged.
+
 ## Species notes
 - Packs (in `PACKS`, all with a `mix`): Carp Singles/Doubles/Premium strain, Silvers (50: 22 roach, 16 rudd, 12 bream, £300), Silvers × 100 (£550), Perch (5, £200), Barbel (3, £650), Pike (2, £450).
 - `Sim.mergeShoals()` joins shoals of the same species within 35% of each other's weight.
