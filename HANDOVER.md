@@ -87,7 +87,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 ## Balance notes (from simulated years, 6 swims)
 - Default prices bring in about £4–5k profit a year at about 2.5–3 stars, from about 300 visits and about 250–300 catches a year. Roughly half of all sessions blank.
 - New games start with one aerator (on Auto). Without one, the first summer heatwave killed about 27 of 36 fish and reputation fell to zero within a year.
-- Angler demand is scaled by the lake's appeal: stock (carp of 2lb or more, full appeal at 20+) times reputation (full appeal at about 21+ stars-points). A tended lake is unaffected; a neglected one stops earning, so cash drifts down by its feed and power costs instead of rising.
+- Angler demand is scaled by the lake's appeal: stock (carp of 2lb or more, full appeal at 20+) times reputation (full appeal at 21 or more out of 100). A tended lake is unaffected; a neglected one stops earning, so cash drifts down by its feed and power costs instead of rising.
 - Run `node tools/balance-sim.js index.html tend 4` (policies: tend, accept, neglect) to simulate years headlessly.
 - A receptionist costs about £3k a year.
 
