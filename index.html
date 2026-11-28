@@ -490,7 +490,10 @@ const Sim={
   buyAer(){const s=this.s;if(s.aer.n>=AER.max)return{ok:false,why:`You can fit ${AER.max} aerators in this lake`};if(s.money<AER.cost)return{ok:false,why:'Not enough money'};this.pay(-AER.cost,'equipment');s.aer.n++;return{ok:true}},
   buySec(k){const s=this.s,it=SEC[k];if(s.sec[k])return{ok:false,why:'Already fitted'};if(s.money<it.cost)return{ok:false,why:'Not enough money'};this.pay(-it.cost,'equipment');s.sec[k]=true;return{ok:true}},
   repairCost(i){return Math.ceil((100-this.s.fence[i])*1.2)},
-  repair(i){const s=this.s,c=this.repairCost(i);if(c<=0)return{ok:false,why:'Already in good shape'};if(s.money<c)return{ok:false,why:'Not enough money'};this.pay(-c,'repairs');s.fence[i]=100;return{ok:true,c}},
+  repair(i){const s=this.s,c=this.repairCost(i);if(c<=0)return{ok:false,why:'Already in good shape'};if(s.money<c)return{ok:false,why:'Not enough money'};const had=s.fence.some(v=>v<FENCE_GAP);this.pay(-c,'repairs');s.fence[i]=100;
+    if(had&&!s.fence.some(v=>v<FENCE_GAP)&&s.otter.state!=='none')this.incident('The fence has no gaps now, so the otter can no longer get in. It should give up after a few quiet nights.','otter');return{ok:true,c}},
+  // The otter can only be in the lake while there is a gap in the fence.
+  otterIn(){const s=this.s;return s.otter.state==='visiting'&&s.fence.some(v=>v<FENCE_GAP)},
   isPeak(day){const d=this.date(day);return d.si===1||d.wk},
   priceOn(type,day){return Math.round(this.s.prices[type]*(this.isPeak(day)?1+this.s.peakPct/100:1))},
   fair(type,day){const s=this.s,big=s.fish.reduce((m,f)=>Math.max(m,f.lb),0);return BASE_PRICE[type]*(.7+s.rep/150)*(1+Math.max(0,big-20)/40)*(this.isPeak(day)?1.25:1)},
@@ -738,7 +741,7 @@ function drawAerators(time){
     ctx.fillStyle='#2b2f33';ctx.beginPath();ctx.ellipse(wx,wy+1,8,4,0,0,7);ctx.fill();ctx.fillStyle='#f28c28';ctx.beginPath();ctx.ellipse(wx,wy,7,3.4,0,0,7);ctx.fill();ctx.fillStyle='#ffd08a';ctx.beginPath();ctx.ellipse(wx-1.5,wy-.8,3,1.2,0,0,7);ctx.fill()}
 }
 const otterA={x:0,y:0,tx:0,ty:0,ang:0,on:false};
-function moveOtter(dt){const on=Sim.s.otter.state==='visiting'&&Env.night;otterA.on=on;if(!on||!waterTiles.length)return;
+function moveOtter(dt){const on=Sim.otterIn()&&Env.night;otterA.on=on;if(!on||!waterTiles.length)return;
   if(!otterA.init||Sim.tile(Math.round(otterA.x),Math.round(otterA.y))?.t!=='water'){const t=waterTiles[Math.random()*waterTiles.length|0];otterA.x=otterA.tx=t.x;otterA.y=otterA.ty=t.y;otterA.init=1}
   const dx=otterA.tx-otterA.x,dy=otterA.ty-otterA.y,d=Math.hypot(dx,dy);if(d<.1){const pool=waterTiles.filter(t=>Math.abs(t.x-otterA.x)+Math.abs(t.y-otterA.y)<5);const t=pool[Math.random()*pool.length|0]||waterTiles[0];otterA.tx=t.x;otterA.ty=t.y}else{const m=Math.min(d,.9*dt);otterA.x+=dx/d*m;otterA.y+=dy/d*m;const [ax,ay]=iso(dx,dy);otterA.ang=Math.atan2(ay,ax)}}
 function drawOtter(time){if(!otterA.on)return;const [wx,wy0]=iso(otterA.x,otterA.y),wy=wy0+2;ctx.save();ctx.translate(wx,wy);ctx.rotate(otterA.ang);
@@ -1269,7 +1272,7 @@ function renderLake(){
     <p class="note" style="margin-top:10px">Oxygen drops overnight and is lowest just before dawn. Heatwaves, still air, algae blooms and lots of fish make it worse. Heavy feeding also feeds the algae. Below 4 the carp stop feeding and below 2.5 they start to die, the biggest first.</p>`;
   }else if(lakeTab==='fence'){
     const O=S.otter,tot=S.fence.reduce((t,v,i)=>t+Sim.repairCost(i),0),gaps=S.fence.filter(v=>v<FENCE_GAP).length;
-    const ot=O.state==='visiting'?['An otter is getting in at night','#ff6b5b','It will keep taking fish until every gap is fixed.']:O.state==='signs'?['Otter prints found','#f2a14e',`Seen by the gap at ${Sim.segName(O.seg)}. Repair it before it comes back.`]:['No otters','#7fd36b','Keep the fence in good repair to keep it that way.'];
+    const ot=O.state!=='none'&&!gaps?['Otter kept out','#f2c14e','The fence has no gaps, so it can\'t get in. It should give up after a few quiet nights.']:O.state==='visiting'?['An otter is getting in at night','#ff6b5b','It will keep taking fish until every gap is fixed.']:O.state==='signs'?['Otter prints found','#f2a14e',`Seen by the gap at ${Sim.segName(O.seg)}. Repair it before it comes back.`]:['No otters','#7fd36b','Keep the fence in good repair to keep it that way.'];
     h+=`<div class="tile" style="border:2px solid ${ot[1]}"><b style="color:${ot[1]}">${ot[0]}</b><span>${ot[2]}</span></div>
     <div class="tiles" style="margin-top:8px"><div class="tile"><b>${gaps}</b><span>Gap${gaps===1?'':'s'} in the fence</span></div><div class="tile"><b>${Math.round(S.fence.reduce((a,b)=>a+b,0)/16)}%</b><span>Average condition</span></div></div>
     ${tot>0?`<button data-act="repairAll" class="go" style="width:100%;margin-top:10px" ${S.money<tot?'disabled':''}>Repair everything · ${money(tot)}</button>`:''}
