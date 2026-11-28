@@ -70,7 +70,7 @@ button.on{background:var(--acc);color:#1b1208}
 .tbtns button.go{background:var(--acc);color:#1b1208}.tbtns button[hidden]{display:none}
 .thint{margin:2px 0 0;text-align:center;font-size:13px;font-weight:600;color:#17261d;text-shadow:0 1px 0 rgba(255,255,255,.6)}
 .tmus{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);width:52px;height:52px;padding:0;border-radius:16px;background:rgba(18,34,24,.85);color:#f3f7f1;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
-.bseg{flex-wrap:wrap}.bseg button{flex:1 1 auto;padding:0 10px}
+.bseg{flex-wrap:wrap}.bseg button{flex:1 1 auto;padding:4px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}.bseg .cost{display:block;font:700 13px Inter,sans-serif;color:#ff8a7a}.bseg .cost.back{color:#8be07a}.bseg button.on .cost{color:#9a1d10}.bseg button.on .cost.back{color:#1f6b14}.bcost{margin-top:8px;font-size:14px;color:var(--ink)}.bcost b{font:800 17px "Baloo 2",Inter,sans-serif}.bcost .have{display:block;font-size:12px;color:var(--muted)}.pc{color:#ff8a7a}.pb{color:#8be07a}
 .tconf[hidden]{display:none}.tconf{box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #menu .card{max-height:calc(100dvh - 24px);overflow:auto}
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.dgrid button{font-size:13px;padding:0 8px}.tile .dgrid button,.drow button,#dbgDateSet{background:rgba(0,0,0,.28)}
@@ -160,7 +160,7 @@ button:disabled{opacity:.45;cursor:default}
 <nav class="bar" id="bar">
   <div class="seg" id="speed"><button data-sp="0" aria-label="Pause">II</button><button data-sp="1">1×</button><button data-sp="10">10×</button><button data-sp="50">50×</button></div>
   <div class="tools">
-  <button class="ib" id="bBuild" aria-label="Build a swim (£250)" title="Build a swim (£250)"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(10.7 12.7) scale(.98) rotate(45) translate(-12 -12.6)" fill="currentColor" stroke="none"><path d="M21 3.6V8.6H17.6V7.6H16.4V8.6H10.2C7.6 6.6 5 6.9 2.6 8.3C4.1 4.6 8 3.4 12 3.4H16.4V4.6H17.6V3.6Z"/><path d="M10.2 9.2h3.6v1.2h-3.6z"/><path d="M10.2 11h3.6v10.6a1.8 1.8 0 0 1-3.6 0z"/></g></svg></button>
+  <button class="ib" id="bBuild" aria-label="Build" title="Build"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(10.7 12.7) scale(.98) rotate(45) translate(-12 -12.6)" fill="currentColor" stroke="none"><path d="M21 3.6V8.6H17.6V7.6H16.4V8.6H10.2C7.6 6.6 5 6.9 2.6 8.3C4.1 4.6 8 3.4 12 3.4H16.4V4.6H17.6V3.6Z"/><path d="M10.2 9.2h3.6v1.2h-3.6z"/><path d="M10.2 11h3.6v10.6a1.8 1.8 0 0 1-3.6 0z"/></g></svg></button>
   <button class="ib" id="bStock" aria-label="Stock" title="Stock"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12c3.2-5 9.3-6.2 13.5-2l4.5-3.2v10.4L16 14c-4.2 4.2-10.3 3-13.5-2z"/><circle cx="7" cy="11" r=".9" fill="currentColor" stroke="none"/></svg></button>
   <button class="ib" id="bRec" aria-label="Records" title="Records"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5.5H5a3 3 0 0 0 3.2 4M16 5.5h3a3 3 0 0 1-3.2 4M12 13v4M8.5 20.5h7M10 17h4"/></svg></button>
   <button class="ib" id="bBiz" aria-label="Business" title="Business"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/></svg></button>
@@ -244,7 +244,7 @@ button:disabled{opacity:.45;cursor:default}
 </div></div>
 <script>
 {
-const N=28,TW=64,TH=32,EL=8,SWIM_COST=250,MAX_SWIMS=6,KEY='fishery-tycoon-m0';
+const N=28,TW=64,TH=32,EL=8,SWIM_COST=250,KEY='fishery-tycoon-m0';
 const $=id=>document.getElementById(id);
 function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
 const SEASONS=['Spring','Summer','Autumn','Winter'],YEAR=120,SEASON_LEN=30,WEIGH=10,YS=365/YEAR;
@@ -263,7 +263,7 @@ const WEATHER={
   Summer:[['Sunny',.5],['Cloudy',.2],['Showers',.15],['Rain',.05],['Windy',.1]],
   Autumn:[['Rain',.2],['Showers',.2],['Cloudy',.2],['Fog',.12],['Windy',.15],['Sunny',.13]]};
 const NET={cost:200,hours:24};
-const AER={cost:600,max:3,run:.5},SEC={gate:{n:'Locked gate',cost:300,mult:.75},cctv:{n:'CCTV cameras',cost:1200,mult:.5}},BAILIFF=40,FENCE_GAP=25;
+const AER={cost:600,run:.5},SEC={gate:{n:'Locked gate',cost:300,mult:.75},cctv:{n:'CCTV cameras',cost:1200,mult:.5}},BAILIFF=40,FENCE_GAP=25;
 const SIDES=['North','East','South','West'];
 const satDO=T=>14.62-.3898*T+.006969*T*T-.00005896*T*T*T;
 const ANG_FIRST=['Dave','Steve','Gaz','Mick','Lee','Tom','Jack','Rob','Paul','Chris','Sam','Ben','Kev','Andy','Dan','Mark','Pete','Rich','Jo','Emma','Sophie','Kate','Al','Terry','Nick','Wayne','Jamie','Ollie','Craig','Shaun','Lou','Bex'];
@@ -433,7 +433,6 @@ const Sim={
     if(!t||!t.bank)return{ok:false,why:'Swims go on the open bank, right by the water'};
     if(this.swimAt(x,y))return{ok:false,why:'There is already a swim here'};
     if(this.s.swims.some(w=>Math.max(Math.abs(w.x-x),Math.abs(w.y-y))<2))return{ok:false,why:'Too close to another swim'};
-    if(this.s.swims.length>=MAX_SWIMS)return{ok:false,why:`${this.lakeName()} has room for 6 swims`};
     if(this.s.money<SWIM_COST)return{ok:false,why:'Not enough money'};
     return{ok:true};
   },
@@ -536,11 +535,10 @@ const Sim={
     if(!t||t.t!=='water')return{ok:false,why:'Aerators have to go in the water'};
     if(this.aerAt(x,y))return{ok:false,why:'There is already an aerator here'};
     if(s.aer.pos.some(p=>Math.hypot(p.x-x,p.y-y)<2))return{ok:false,why:'Too close to another aerator'};
-    if(s.aer.pos.length>=AER.max)return{ok:false,why:`You can fit ${AER.max} aerators in this lake`};
     if(s.money<AER.cost)return{ok:false,why:'Not enough money'};return{ok:true}},
   placeAer(x,y){const c=this.canPlaceAer(x,y);if(!c.ok)return c;const A=this.s.aer;A.pos.push({x,y});A.n=A.pos.length;this.pay(-AER.cost,'equipment');return{ok:true}},
   removeAer(x,y){const A=this.s.aer,p=this.aerAt(x,y);if(!p)return{ok:false,why:'Tap a swim or an aerator to remove it'};A.pos=A.pos.filter(q=>q!==p);A.n=A.pos.length;this.pay(AER.cost/2,'equipment');return{ok:true}},
-  buyAer(){const s=this.s;this.aerFix();const t=this.map.filter(t=>t.t==='water').sort((a,b)=>b.depth-a.depth).find(t=>this.canPlaceAer(t.x,t.y).ok);if(!t)return this.canPlaceAer(-1,-1).ok?{ok:false}:{ok:false,why:s.aer.pos.length>=AER.max?`You can fit ${AER.max} aerators in this lake`:'Not enough money'};return this.placeAer(t.x,t.y)},
+  buyAer(){const s=this.s;this.aerFix();const t=this.map.filter(t=>t.t==='water').sort((a,b)=>b.depth-a.depth).find(t=>this.canPlaceAer(t.x,t.y).ok);if(!t)return{ok:false,why:s.money<AER.cost?'Not enough money':'No room left for another aerator'};return this.placeAer(t.x,t.y)},
   buySec(k){const s=this.s,it=SEC[k];if(s.sec[k])return{ok:false,why:'Already fitted'};if(s.money<it.cost)return{ok:false,why:'Not enough money'};this.pay(-it.cost,'equipment');s.sec[k]=true;return{ok:true}},
   repairCost(i){return Math.ceil((100-this.s.fence[i])*1.2)},
   repair(i){const s=this.s,c=this.repairCost(i);if(c<=0)return{ok:false,why:'Already in good shape'};if(s.money<c)return{ok:false,why:'Not enough money'};const had=s.fence.some(v=>v<FENCE_GAP);this.pay(-c,'repairs');s.fence[i]=100;
@@ -934,7 +932,15 @@ function drawParts(){
 const pops=[];
 function addPop(sw,text,kind){if(pops.length>9)pops.shift();pops.push({x:sw.x,y:sw.y,text,kind,age:0});
   if(kind==='fish'||kind==='rec'){const {t:[dx,dy]}=waterDir(sw.x,sw.y);for(let i=0;i<3;i++)ripples.push({x:sw.x+dx*1.6,y:sw.y+dy*1.6,a:-i*.25})}}
-function tickPops(dt){for(let i=pops.length-1;i>=0;i--){pops[i].age+=dt;if(pops[i].age>3.2)pops.splice(i,1)}}
+function tickPops(dt){for(let i=pops.length-1;i>=0;i--){pops[i].age+=dt;if(pops[i].age>3.2)pops.splice(i,1)}for(let i=cashFx.length-1;i>=0;i--){cashFx[i].age+=dt;if(cashFx[i].age>CASH_T)cashFx.splice(i,1)}}
+// Money that flies up the screen when something is built (red, minus) or demolished (green, plus).
+const cashFx=[],CASH_T=1.8;
+function cashPop(x,y,v){const [wx,wy]=iso(x,y);cashFx.push({wx,wy:wy-EL,v,age:0})}
+function drawCash(){ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  for(const c of cashFx){const k=c.age/CASH_T,sx=W/2+(c.wx-cam.x)*z,sy=H/2+(c.wy-cam.y)*z-30-(1-Math.pow(1-k,2))*Math.min(220,H*.3),sc=Math.min(1,.5+c.age*5)+.15*Math.max(0,1-c.age*3);
+    ctx.globalAlpha=k<.6?1:Math.max(0,1-(k-.6)/.4);ctx.font=`800 ${Math.round(26*sc)}px "Baloo 2",Inter,sans-serif`;const tx=(c.v<0?'−£':'+£')+Math.abs(Math.round(c.v)).toLocaleString('en-GB');
+    ctx.lineWidth=5;ctx.strokeStyle='rgba(20,12,6,.85)';ctx.strokeText(tx,sx,sy);ctx.fillStyle=c.v<0?'#ff5a4a':'#6fe07a';ctx.fillText(tx,sx,sy)}
+  ctx.globalAlpha=1;ctx.textBaseline='alphabetic'}
 function drawPops(){
   for(const p of pops){const [wx,wy]=iso(p.x,p.y),y=wy-EL-44-p.age*14,al=Math.min(1,(3.2-p.age)/.8);
     if(p.kind==='happy'||p.kind==='sad'){
@@ -1062,7 +1068,7 @@ function draw(time){
   if(L.warm>0){ctx.fillStyle=`rgba(255,140,60,${L.warm.toFixed(3)})`;ctx.fillRect(0,0,W,H)}
   if(L.night>0){ctx.fillStyle=`rgba(8,16,52,${L.night.toFixed(3)})`;ctx.fillRect(0,0,W,H)
     ctx.globalCompositeOperation='lighter';for(const [gx,gy] of glows){const R=26*z,g=ctx.createRadialGradient(gx,gy,0,gx,gy,R);g.addColorStop(0,`rgba(255,190,90,${(L.night*.9).toFixed(3)})`);g.addColorStop(1,'rgba(255,190,90,0)');ctx.fillStyle=g;ctx.fillRect(gx-R,gy-R,R*2,R*2)}ctx.globalCompositeOperation='source-over'}
-  drawPoacherFx(time);
+  drawPoacherFx(time);drawCash();
 }
 
 /* ================= AUDIO ================= */
@@ -1248,11 +1254,15 @@ function hud(){
 function info(){
   const s=Sim.s,el=$('info');let T,P;
   let extra='';
-  if(mode==='build'||mode==='aer'||mode==='remove'){extra=`<div class="seg bseg" style="margin-top:8px"><button data-im="build" class="${mode==='build'?'on':''}">Swim</button><button data-im="aer" class="${mode==='aer'?'on':''}">Aerator</button><button data-im="remove" class="${mode==='remove'?'on':''}">Demolish</button><button data-im="look">Done</button></div>`;
-    if(mode==='build'){T='Build a swim';P=`Tap a green spot on the bank. ${money(SWIM_COST)} each · ${s.swims.length} of ${MAX_SWIMS} built.`}
-    else if(mode==='aer'){T='Place an aerator';P=`Tap a green spot on the lake. ${money(AER.cost)} each · ${s.aer.pos.length} of ${AER.max} fitted. Set when they run on the Lake screen.`}
-    else{T='Demolish';P=`Tap a swim or an aerator (shown in red) to remove it. You get half the cost back: ${money(SWIM_COST/2)} for a swim, ${money(AER.cost/2)} for an aerator.`}}
-  else if(!sel){const t=Sim.totals(),big=biggest(),kn=Sim.known().length;T=Sim.lakeName();P=`${Sim.isClosed()?`Closed for netting until ${hourLabel(s.closed.until)}. `:''}${kn?`${kn} carp you know about, the biggest is ${fishName(big)} at ${fmtLb(seenLb(big))}`:'You don\'t know what carp are in here yet. Net the lake in Stock'}. ${s.anglers.length} angler${s.anglers.length===1?'':'s'} on the bank · ${s.swims.length} of ${MAX_SWIMS} swims built · reputation ${stars(s.rep).toFixed(1)}★.${s.swims.length?'':' Build swims so anglers can visit.'}`}
+  if(mode==='build'||mode==='aer'||mode==='remove'){extra=`<div class="seg bseg" style="margin-top:8px"><button data-im="build" class="${mode==='build'?'on':''}">Swim<small class="cost">${money(-SWIM_COST)}</small></button><button data-im="aer" class="${mode==='aer'?'on':''}">Aerator<small class="cost">${money(-AER.cost)}</small></button><button data-im="remove" class="${mode==='remove'?'on':''}">Demolish<small class="cost back">+half back</small></button><button data-im="look">Done</button></div>`;
+    const have=`<span class="have">You have ${money(s.money)}</span>`;
+    extra+=mode==='build'?`<div class="bcost">Each swim costs <b class="pc">${money(-SWIM_COST)}</b>${have}</div>`
+      :mode==='aer'?`<div class="bcost">Each aerator costs <b class="pc">${money(-AER.cost)}</b>, plus ${AER.run<1?Math.round(AER.run*100)+'p':money(AER.run)} an hour while running${have}</div>`
+      :`<div class="bcost">Get back <b class="pb">+${money(SWIM_COST/2)}</b> for a swim, <b class="pb">+${money(AER.cost/2)}</b> for an aerator</div>`;
+    if(mode==='build'){T='Build a swim';P=`Tap a green spot on the bank. ${s.swims.length} swim${s.swims.length===1?'':'s'} built so far.`}
+    else if(mode==='aer'){T='Place an aerator';P=`Tap a green spot on the lake. ${s.aer.pos.length} fitted so far. Set when they run on the Lake screen.`}
+    else{T='Demolish';P=`Tap a swim or an aerator (shown in red) to remove it.`}}
+  else if(!sel){const t=Sim.totals(),big=biggest(),kn=Sim.known().length;T=Sim.lakeName();P=`${Sim.isClosed()?`Closed for netting until ${hourLabel(s.closed.until)}. `:''}${kn?`${kn} carp you know about, the biggest is ${fishName(big)} at ${fmtLb(seenLb(big))}`:'You don\'t know what carp are in here yet. Net the lake in Stock'}. ${s.anglers.length} angler${s.anglers.length===1?'':'s'} on the bank · ${s.swims.length} swim${s.swims.length===1?'':'s'} built · reputation ${stars(s.rep).toFixed(1)}★.${s.swims.length?'':' Build swims so anglers can visit.'}`}
   else{const t=sel,w=Sim.swimAt(t.x,t.y);
     if(w){const a=Sim.anglerAt(w.peg),dep=`Fishing into about ${Sim.fishingDepth(t.x,t.y).toFixed(1)} ft.`;
       if(a){const n=a.catches.length,best=n?Math.max(...a.catches.map(c=>c.lb)):0;T=`Swim ${w.peg} · ${a.name}`;P=`${TICKETS[a.type].n}. ${n?`${n} fish so far, best ${fmtLb(best)}.`:'No fish yet.'} ${dep}`}
@@ -1449,8 +1459,8 @@ function renderLake(){
       <div class="scale"><i style="left:calc(${Math.min(100,W.do/12*100).toFixed(1)}% - 2px)"></i></div><div class="sl"><span>0</span><span>2.5 fish die</span><span>4 stress</span><span>6</span><span>12</span></div></div>
     <div class="tiles" style="margin-top:8px"><div class="tile"><b>${w.water}°</b><span>Water${w.heat>2?' · heatwave':''}</span></div><div class="tile"><b>${Math.min(...W.hist.slice(-24),W.do).toFixed(1)}</b><span>Lowest in the last 24 hours</span></div><div class="tile"><b>${alg}</b><span>Algae</span></div><div class="tile"><b>${w.wind>.6?'Windy':w.wind>.3?'Breezy':'Still'}</b><span>Wind mixes in oxygen</span></div></div>
     <h4>Last 48 hours</h4><div class="gfig" style="height:150px"><svg id="dofig"></svg></div>
-    <h4>Aerators</h4><div class="tile"><b>${S.aer.n} of ${AER.max} fitted${S.aer.n?` · ${S.aer.on?'running':'off'}`:''}</b><span>Aerators push oxygen into the water. Auto runs them at night in warm weather and whenever oxygen drops below 6. Each costs ${money(AER.run)} an hour while running.</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${S.aer.n<AER.max?`<button data-act="placeAer" class="go">Place an aerator · ${money(AER.cost)}</button>`:''}${S.aer.n?seg('aerMode',S.aer.mode,[['off','Off'],['auto','Auto'],['on','On']]):''}</div></div>
+    <h4>Aerators</h4><div class="tile"><b>${S.aer.n} fitted${S.aer.n?` · ${S.aer.on?'running':'off'}`:''}</b><span>Aerators push oxygen into the water. Auto runs them at night in warm weather and whenever oxygen drops below 6. Each costs ${money(AER.run)} an hour while running.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button data-act="placeAer" class="go">Place an aerator · ${money(AER.cost)}</button>${S.aer.n?seg('aerMode',S.aer.mode,[['off','Off'],['auto','Auto'],['on','On']]):''}</div></div>
     <p class="note" style="margin-top:10px">Oxygen drops overnight and is lowest just before dawn. Heatwaves, still air, algae blooms and lots of fish make it worse. Heavy feeding also feeds the algae. Below 4 the carp stop feeding and below 2.5 they start to die, the biggest first.</p>`;
   }else if(lakeTab==='fence'){
     const O=S.otter,tot=S.fence.reduce((t,v,i)=>t+Sim.repairCost(i),0),gaps=S.fence.filter(v=>v<FENCE_GAP).length;
@@ -1573,10 +1583,10 @@ function pick(sx,sy){
 }
 function tap(t){
   if(!t)return;
-  if(mode==='build'){const r=Sim.place(t.x,t.y);if(r.ok){toast(`Swim ${r.peg} built`);Snd.build();save();if(Sim.s.swims.length>=MAX_SWIMS)mode='look'}else toast(r.why)}
-  else if(mode==='aer'){const r=Sim.placeAer(t.x,t.y);if(r.ok){toast(`Aerator fitted · ${Sim.s.aer.pos.length} of ${AER.max}`);Snd.build();save();if(Sim.s.aer.pos.length>=AER.max)mode='build'}else toast(r.why)}
-  else if(mode==='remove'){if(Sim.aerAt(t.x,t.y)){const r=Sim.removeAer(t.x,t.y);if(r.ok){toast(`Aerator removed · ${money(AER.cost/2)} back`);Snd.demolish();save()}}
-    else{const r=Sim.remove(t.x,t.y);if(r.ok){toast(`Swim ${r.w.peg} removed · ${money(SWIM_COST/2)} back`);Snd.demolish();save()}else toast(r.why==='Tap a swim to remove it'?'Tap a swim or an aerator to remove it':r.why)}}
+  if(mode==='build'){const r=Sim.place(t.x,t.y);if(r.ok){toast(`Swim ${r.peg} built`);cashPop(t.x,t.y,-SWIM_COST);Snd.build();save()}else toast(r.why)}
+  else if(mode==='aer'){const r=Sim.placeAer(t.x,t.y);if(r.ok){toast(`Aerator fitted · ${Sim.s.aer.pos.length} on the lake`);cashPop(t.x,t.y,-AER.cost);Snd.build();save()}else toast(r.why)}
+  else if(mode==='remove'){if(Sim.aerAt(t.x,t.y)){const r=Sim.removeAer(t.x,t.y);if(r.ok){toast(`Aerator removed · ${money(AER.cost/2)} back`);cashPop(t.x,t.y,AER.cost/2);Snd.demolish();save()}}
+    else{const r=Sim.remove(t.x,t.y);if(r.ok){toast(`Swim ${r.w.peg} removed · ${money(SWIM_COST/2)} back`);cashPop(t.x,t.y,SWIM_COST/2);Snd.demolish();save()}else toast(r.why==='Tap a swim to remove it'?'Tap a swim or an aerator to remove it':r.why)}}
   else sel=(sel&&sel.x===t.x&&sel.y===t.y)?null:t;
   info();
 }

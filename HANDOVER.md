@@ -78,8 +78,10 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - **Lake screen:**
   - **Water:** dissolved oxygen is simulated hourly (saturation, algae, respiration, wind, aerators), with a 48-hour graph.
     - Below 4 mg/L the carp stop feeding; below 2.5 they die, the biggest first.
-    - Aerators cost £600 each, up to 3, with Off, Auto and On settings, and cost £0.50 an hour each while running.
+    - Aerators cost £600 each, with no limit on how many, and have Off, Auto and On settings, and cost £0.50 an hour each while running.
     - Aerators are placed by the player from Build > Aerator (or the Lake screen's "Place an aerator" button, which opens that mode). They must go on water, at least 2 tiles from another aerator; valid tiles glow green. Positions live in `s.aer.pos` (`Sim.placeAer`, `Sim.removeAer`, `Sim.canPlaceAer`), and `Sim.aerFix()` migrates old saves by putting their aerators at the deepest spots. Build > Demolish removes an aerator (refunds half, £300) or a swim; targets glow red.
+    - There is no cap on swims or aerators; spacing (2 tiles apart) and money are the only limits.
+    - Build UI: the Swim, Aerator and Demolish buttons show their price (red) or refund (green), and a line under them repeats the cost and your balance. Each build or demolish fires `cashPop(x,y,v)`, a big red −£ or green +£ that flies up the screen from the tile (drawn in screen space by `drawCash()` at the end of `draw`).
   - **Fence:** 16 perimeter sections that wear down (storms and fallen trees make it worse). Below 25% a section has a gap.
     - Otters arrive in stages: prints first, then night visits, then kills. Repairs cost about £1.20 per % of damage.
   - **Security:**
