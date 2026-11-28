@@ -873,6 +873,59 @@ function light(h){
   const warm=.16*Math.max(0,1-Math.abs(h-6.5)/1.3)+.16*Math.max(0,1-Math.abs(h-19.5)/1.3);
   return{night,warm};
 }
+// Ducks and swans: they fly over, land on the lake, swim about and take off again. Real-time, daytime only.
+const birds=[];let birdNext=6+Math.random()*12;const LC=[13.5,12.5];
+const birdPan=(x,y)=>{const [wx]=iso(x,y);return Math.max(-.8,Math.min(.8,(wx-cam.x)*z/(W/2)*.8))};
+function spawnBirds(){
+  const swan=Math.random()<.3,n=swan?1+(Math.random()<.4):1+Math.random()*4|0,a=Math.random()*6.28,R0=N*.85,sx=LC[0]+Math.cos(a)*R0,sy=LC[1]+Math.sin(a)*R0;
+  const land=Math.random()<.65&&deepTiles.length,tg=land?(deepTiles.length?deepTiles:waterTiles)[Math.random()*(deepTiles.length||waterTiles.length)|0]:{x:LC[0]-Math.cos(a+rndR(-.5,.5))*R0,y:LC[1]-Math.sin(a+rndR(-.5,.5))*R0};
+  const dx=tg.x-sx,dy=tg.y-sy,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d,cruise=swan?rndR(55,70):rndR(45,65);
+  for(let i=0;i<n;i++){const side=i%2?1:-1,back=Math.ceil(i/2)*.7,ox=-ux*back+uy*side*back*.6*(i?1:0),oy=-uy*back-ux*side*back*.6*(i?1:0);
+    let tx=tg.x+(i?uy*side*.5*Math.ceil(i/2):0),ty=tg.y+(i?-ux*side*.5*Math.ceil(i/2):0);if(land){const t=Sim.tile(Math.round(tx),Math.round(ty));if(!t||t.t!=='water'){tx=tg.x;ty=tg.y}}
+    birds.push({swan,male:Math.random()<.5,st:'fly',land,x:sx+ox,y:sy+oy,tx,ty,z:cruise+rndR(-4,4),cruise,v:swan?2.2:2.9,ph:Math.random()*6.28,ang:Math.atan2(...iso(ux,uy).reverse()),t:0,stay:rndR(40,120),wing:rndR(0,1)})}
+  if(swan)Snd.bird('wings',birdPan(sx,sy));
+}
+function rndR(a,b){return a+Math.random()*(b-a)}
+function tickBirds(dt,running){
+  if(!running)return;
+  const h=Sim.s.min/60,day=h>=5.5&&h<20;
+  birdNext-=dt;if(birdNext<=0){birdNext=rndR(25,70);if(day&&waterTiles.length&&birds.filter(b=>b.st!=='gone').length<9)spawnBirds()}
+  for(let i=birds.length-1;i>=0;i--){const b=birds[i];b.t+=dt;b.ph+=dt*(b.swan?7:12);
+    const head=(dx,dy)=>{const [a,c]=iso(dx,dy);const want=Math.atan2(c,a);let da=want-b.ang;da=Math.atan2(Math.sin(da),Math.cos(da));b.ang+=da*Math.min(1,dt*3)};
+    if(b.st==='fly'){const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy);head(dx,dy);
+      if(b.swan){b.wing-=dt;if(b.wing<0){b.wing=rndR(1.4,2.2);Snd.bird('wings',birdPan(b.x,b.y))}}
+      if(b.land){b.z=Math.min(b.cruise,d*14);const m=Math.min(d,b.v*Math.max(.35,Math.min(1,d/3))*dt);b.x+=dx/d*m;b.y+=dy/d*m;
+        if(d<.08){b.st='swim';b.z=0;b.t=0;b.sx=b.x;b.sy=b.y;for(let k=0;k<3;k++)ripples.push({x:b.x,y:b.y,a:-k*.2});splash(b.x,b.y,b.swan?8:4);Snd.bird(b.swan?'paddle':'quack',birdPan(b.x,b.y),b.swan);b.tx=b.x;b.ty=b.y}}
+      else{b.x+=dx/d*b.v*dt;b.y+=dy/d*b.v*dt;if(d<.3||Math.hypot(b.x-LC[0],b.y-LC[1])>N*1.05&&b.t>3)birds.splice(i,1)}}
+    else if(b.st==='swim'){const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy);
+      if(d<.05){const pool=waterTiles.filter(t=>Math.abs(t.x-b.x)+Math.abs(t.y-b.y)<4);const t=pool[Math.random()*pool.length|0]||waterTiles[0];b.tx=t.x+rndR(-.3,.3);b.ty=t.y+rndR(-.3,.3);b.pause=rndR(0,4)}
+      else if((b.pause-=dt)<0){head(dx,dy);const m=Math.min(d,(b.swan?.22:.3)*dt);b.x+=dx/d*m;b.y+=dy/d*m;if(Math.random()<dt*.6)ripples.push({x:b.x,y:b.y,a:.3})}
+      if(!b.swan&&Math.random()<dt/25)Snd.bird('quack',birdPan(b.x,b.y));
+      if(b.t>b.stay||!day){b.st='run';b.t=0;const a=Math.random()*6.28;b.lx=LC[0]+Math.cos(a)*N*1.2;b.ly=LC[1]+Math.sin(a)*N*1.2;Snd.bird('paddle',birdPan(b.x,b.y),b.swan);if(!b.swan)Snd.bird('quack',birdPan(b.x,b.y))}}
+    else if(b.st==='run'){const dx=b.lx-b.x,dy=b.ly-b.y,d=Math.hypot(dx,dy);head(dx,dy);const sp=b.v*Math.min(1,.2+b.t*.5);b.x+=dx/d*sp*dt;b.y+=dy/d*sp*dt;b.z=Math.max(0,(b.t-(b.swan?1.2:.5))*25);
+      if(b.z<3&&Math.random()<dt*14)ripples.push({x:b.x,y:b.y,a:.2});if(b.z>=b.cruise*.8){b.st='fly';b.land=false;b.tx=b.lx;b.ty=b.ly;b.t=0}else b.z=Math.min(b.z,b.cruise)}
+  }
+}
+function birdSwim(b,time){const [wx,wy]=iso(b.x,b.y),fl=Math.cos(b.ang)<0?-1:1,bob=Math.sin(time*2+b.ph)*.4;ctx.save();ctx.translate(wx,wy+2+bob);ctx.scale(fl,1);
+  if(b.swan){ctx.fillStyle='rgba(0,0,0,.12)';ctx.beginPath();ctx.ellipse(0,1.5,10,3,0,0,7);ctx.fill();
+    ctx.fillStyle='#f4f4ef';ctx.beginPath();ctx.ellipse(-1,-2,9,4,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-10,-3);ctx.quadraticCurveTo(-4,-9,2,-5);ctx.fill();
+    ctx.strokeStyle='#f4f4ef';ctx.lineWidth=2.4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(6,-3);ctx.quadraticCurveTo(10,-6,7,-11);ctx.quadraticCurveTo(6,-15,9,-15);ctx.stroke();
+    ctx.fillStyle='#e8742a';ctx.beginPath();ctx.moveTo(10,-15.6);ctx.lineTo(13.5,-14.4);ctx.lineTo(10,-13.8);ctx.fill();circ(9.6,-15.4,.6,'#222')}
+  else{ctx.fillStyle='rgba(0,0,0,.12)';ctx.beginPath();ctx.ellipse(0,1,6,2,0,0,7);ctx.fill();
+    ctx.fillStyle=b.male?'#8f8a80':'#8a6b48';ctx.beginPath();ctx.ellipse(0,-1.5,5.5,2.8,0,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(-5,-2);ctx.lineTo(-7.5,-3.8);ctx.lineTo(-4.5,-.5);ctx.fill();
+    if(b.male){ctx.fillStyle='#5a3b2a';ctx.beginPath();ctx.ellipse(3.5,-2.2,2.4,2,0,0,7);ctx.fill()}
+    circ(4.6,-5,2.1,b.male?'#2f7a3c':'#7a5c3c');ctx.fillStyle=b.male?'#e3c23c':'#c98a3a';ctx.beginPath();ctx.moveTo(6.2,-5.4);ctx.lineTo(8.6,-4.6);ctx.lineTo(6.2,-4.1);ctx.fill();
+    if(b.male){ctx.strokeStyle='#fff';ctx.lineWidth=.6;ctx.beginPath();ctx.arc(4.6,-5,2.2,1.3,2.4);ctx.stroke()}}
+  ctx.restore()}
+function birdFly(b){const [wx,wy]=iso(b.x,b.y);ctx.save();ctx.translate(wx,wy+2-b.z);ctx.rotate(b.ang);
+  const S=b.swan?1.5:1,f=Math.sin(b.ph),span=(b.swan?13:8)*(.35+.65*Math.abs(f)),c=b.swan?'#f4f4ef':(b.male?'#8f8a80':'#8a6b48'),wc=b.swan?'#e6e6df':(b.male?'#7d776c':'#79603f');
+  ctx.fillStyle=wc;for(const sd of [-1,1]){ctx.beginPath();ctx.moveTo(1*S,0);ctx.quadraticCurveTo(-1*S,sd*span*.6,-3*S,sd*span);ctx.lineTo(-3.5*S,sd*1.2);ctx.fill()}
+  ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(0,0,4.5*S,1.7*S,0,0,7);ctx.fill();
+  ctx.strokeStyle=c;ctx.lineWidth=b.swan?2:1.6;ctx.beginPath();ctx.moveTo(3*S,0);ctx.lineTo((b.swan?11:6.5)*S/(b.swan?1.5:1)+3*S*(b.swan?0:0),0);ctx.stroke();
+  circ(b.swan?11.5:7,0,b.swan?1.5:1.6,b.swan?'#f4f4ef':(b.male?'#2f7a3c':'#7a5c3c'));ctx.fillStyle=b.swan?'#e8742a':'#e3c23c';ctx.beginPath();ctx.moveTo(b.swan?12.8:8.4,-.6);ctx.lineTo(b.swan?15:10.2,0);ctx.lineTo(b.swan?12.8:8.4,.6);ctx.fill();
+  ctx.restore()}
+function drawBirdsLow(time){for(const b of birds){if(b.st==='swim'||(b.st==='run'&&b.z<2))birdSwim(b,time);else{const [wx,wy]=iso(b.x,b.y),sc=Math.max(.3,1-b.z/120);ctx.fillStyle=`rgba(0,0,0,${(.18*sc).toFixed(3)})`;ctx.beginPath();ctx.ellipse(wx,wy+2,(b.swan?9:6)*sc,(b.swan?3:2)*sc,0,0,7);ctx.fill()}}}
+function drawBirdsHigh(){for(const b of birds)if(b.st==='fly'||(b.st==='run'&&b.z>=2))birdFly(b)}
 // Carp crashing: a fish leaps clear of the water and lands with a splash, at random, well-spaced times.
 const crashes=[],spray=[];let crashNext=8+Math.random()*20;
 function tickCrash(dt,running){
@@ -911,12 +964,12 @@ function draw(time){
     const x0=Math.max(0,s-N+1),x1=Math.min(N-1,s);
     for(let x=x0;x<=x1;x++){const t=Sim.map[(s-x)*N+x];if(t.t!=='water')drawTile(t,time)}
   }
-  drawAerators(time);drawOtter(time);drawGasp(time);
+  drawAerators(time);drawBirdsLow(time);drawOtter(time);drawGasp(time);
   const objs=staticObjs.concat(fenceObjs);
   for(const sw of Sim.s.swims){const G=swimGeo(sw),a=Sim.anglerAt(sw.peg);objs.push({k:sw.x+sw.y+(G.dx+G.dy)*.32,sw,f:'swim'});if(a&&a.type!=='day'){const [tx,ty]=G.at(-.85,.18);objs.push({k:tx+ty,sw,a,f:'bivvy'})}}
   objs.sort((p,q)=>p.k-q.k);
   for(const o of objs){if(o.f==='tree'){const [wx,wy]=iso(o.t.x,o.t.y);tree(wx,wy,o.t.sh,o.t.tree)}else if(o.f==='hut'){const [wx,wy]=iso(o.t.x,o.t.y);hut(wx,wy)}else if(o.f==='fence')drawFence(o);else if(o.f==='swim')drawSwim(o.sw);else drawBivvy(o.sw,o.a)}
-  drawCrashes();drawExtras();drawPoacher(time);drawPops();
+  drawCrashes();drawBirdsHigh();drawExtras();drawPoacher(time);drawPops();
   if(sel){const [wx,wy]=iso(sel.x,sel.y);dia(wx,sel.t==='water'?wy+2:wy-EL,TW-4,TH-2);ctx.lineWidth=3/z+1;ctx.strokeStyle='#ff7b39';ctx.stroke()}
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawParts();
@@ -982,13 +1035,15 @@ const Snd=(()=>{
       const f=R(3500,5000),n=10+Math.random()*12|0;for(let i=0;i<n;i++){tone(bg,{t,f0:f*R(.95,1.05),f1:f*.8,dur:.035,vol:.028,att:.004,pan});t+=.05}}}
   function cuckoo(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*3|0;for(let i=0;i<n;i++){const s=t+i*.95;tone(bg,{t:s,f0:700,f1:690,dur:.22,vol:.05,att:.03,pan});tone(bg,{t:s+.3,f0:575,f1:560,dur:.32,vol:.05,att:.03,pan})}}
   function pigeon(){const t=ac.currentTime+.05,pan=R(-.9,.9),pat=[[0,.35],[.45,.55],[1.1,.3],[1.55,.3],[1.95,.3]];for(const [o,d] of pat)tone(bg,{t:t+o,f0:430,f1:380,dur:d,vol:.05,att:.08,lp:900,pan,vib:[9,12]})}
-  function duck(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*4|0;for(let i=0;i<n;i++){const s=t+i*R(.22,.32),f=R(240,300);tone(bg,{t:s,type:'sawtooth',f0:f,f1:f*.7,dur:.16,vol:.05,att:.01,lp:1100,ft:'bandpass',q:4,pan})}}
+  function duck(pan=R(-.9,.9),n=2+Math.random()*4|0){const t=ac.currentTime+.05;for(let i=0;i<n;i++){const s=t+i*R(.22,.32),f=R(240,300);tone(bg,{t:s,type:'sawtooth',f0:f,f1:f*.7,dur:.16,vol:.05,att:.01,lp:1100,ft:'bandpass',q:4,pan})}}
   function owl(){const t=ac.currentTime+.05,pan=R(-.8,.8);tone(bg,{t,f0:420,f1:390,dur:.55,vol:.05,att:.08,pan});
     const s=t+1.6;tone(bg,{t:s,f0:400,f1:410,dur:.18,vol:.03,att:.04,pan});tone(bg,{t:s+.3,f0:410,f1:380,dur:1,vol:.05,att:.1,pan,vib:[11,14]})}
   function crickets(){const t=ac.currentTime+.05,pan=R(-.8,.8),f=R(4300,4900),n=6+Math.random()*10|0;for(let i=0;i<n;i++){const s=t+i*R(.28,.36);for(let j=0;j<3;j++)tone(bg,{t:s+j*.035,f0:f,dur:.025,vol:.018,att:.003,pan})}}
   function frog(){const t=ac.currentTime+.05,pan=R(-.8,.8),n=1+Math.random()*3|0;for(let i=0;i<n;i++)tone(bg,{t:t+i*.4,type:'square',f0:R(110,140),f1:90,dur:.22,vol:.04,att:.02,lp:500,pan})}
   function carp(big,pan=R(-.8,.8)){const t=ac.currentTime+.02,v=big?.22:.12;hiss(bg,{t,dur:big?.9:.45,vol:v,ft:'lowpass',f:2600,f1:400,q:.5,pan,att:.01});
     tone(bg,{t,f0:big?140:200,f1:55,dur:.3,vol:v*.8,att:.005,pan});if(big)hiss(bg,{t:t+.35,dur:.5,vol:.05,f:1800,f1:700,q:.8,pan})}
+  function wings(pan){const t=ac.currentTime+.02;for(let i=0;i<4;i++)hiss(bg,{t:t+i*.36,dur:.3,vol:.09,f:520,f1:300,q:1.6,pan,att:.12})}
+  function paddle(pan,big){const t=ac.currentTime+.02;for(let i=0;i<(big?6:4);i++)hiss(bg,{t:t+i*R(.09,.14),dur:.18,vol:big?.08:.05,ft:'lowpass',f:2200,f1:500,q:.6,pan,att:.005})}
   function plip(){const f=R(1400,3200);tone(wx,{f0:f,f1:f*.45,dur:.05,vol:.02,att:.002,pan:R(-1,1)})}
 
   function knock(t,f){hiss(fx,{t,dur:.09,vol:.22,f:f||1700,q:1.4,att:.002});tone(fx,{t,type:'triangle',f0:190,f1:85,dur:.1,vol:.2,att:.002})}
@@ -1024,7 +1079,7 @@ const Snd=(()=>{
     if(day&&due('bird',1.2,4.5)&&Math.random()<[.9,.7,.4,.25][si]*(dawn?2:1)*(wet?.25:1)*(w.wind>.6?.5:1))songbird();
     if(day&&si===0&&due('cuckoo',25,70)&&!wet&&Math.random()<.6)cuckoo();
     if(day&&si<2&&due('pigeon',18,45)&&!wet&&Math.random()<.6)pigeon();
-    if(day&&due('duck',14,40)&&Math.random()<.6)duck();
+    if(day&&due('duck',30,80)&&Math.random()<.5)duck(R(-.9,.9),1+Math.random()*2|0);
     if(night&&due('owl',12,35)&&Math.random()<(si>=2?.8:.45))owl();
     if((night||dusk)&&si===1&&!wet&&T>14&&due('cricket',2.5,6))crickets();
     if((night||dusk)&&si===0&&due('frog',3,9)&&Math.random()<.5)frog();
@@ -1044,7 +1099,7 @@ const Snd=(()=>{
     else if(e.t==='poachCaught')chime();
     else if(e.t==='tree')treeFall();
   }
-  return{cfg,set,update,event,unlock,cat,crash:(big,pan)=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.bg)carp(big,pan)},build:()=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.fx)build()},test:()=>{unlock();if(ac&&cfg.fx)setTimeout(()=>bite(1,0),60)}};
+  return{cfg,set,update,event,unlock,cat,bird:(k,pan,big)=>{if(!ac||ac.state!=='running'||!cfg.on||!cfg.bg)return;if(k==='quack')duck(pan,1+Math.random()*3|0);else if(k==='wings')wings(pan);else paddle(pan,big)},crash:(big,pan)=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.bg)carp(big,pan)},build:()=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.fx)build()},test:()=>{unlock();if(ac&&cfg.fx)setTimeout(()=>bite(1,0),60)}};
 })();
 
 /* ================= UI ================= */
@@ -1492,7 +1547,7 @@ function frame(ts){
     }
     moveShadows(dt,Sim.cond().tf);moveOtter(dt);
   }
-  Snd.update(Sim.s.speed>0&&!menuPaused);tickCrash(dt,Sim.s.speed>0&&!menuPaused);
+  Snd.update(Sim.s.speed>0&&!menuPaused);tickCrash(dt,Sim.s.speed>0&&!menuPaused);tickBirds(dt,Sim.s.speed>0&&!menuPaused);
   $('bLake').classList.toggle('alert',lakeAlert());badge();tickPops(dt);Env=makeEnv();weatherFx(dt);draw(ts/1000);hud();requestAnimationFrame(frame);
 }
 if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))window.fisheryDebug={Sim,save,carpSVG};
