@@ -1108,6 +1108,8 @@ const Snd=(()=>{
   // Building sound: use this for every building action.
   function build(){if(clip(fx,'build',{vol:.45}))return;const t=ac.currentTime+.03;for(let i=0;i<5;i++)hiss(fx,{t:t+i*.16,dur:.14,vol:.07,f:i%2?2600:3400,f1:i%2?3400:2600,q:3,att:.02});
     const h=t+.95;[0,.22,.44,.58,.72].forEach((o,i)=>knock(h+o,1500+i*120))}
+  // Demolition sound (the fence-break recording): use this for every demolition or removal action.
+  function demolish(){if(!clip(fx,'fence',{vol:.8}))treeFall()}
   function treeFall(){const t=ac.currentTime+.03;
     tone(fx,{t,type:'sawtooth',f0:95,f1:70,dur:1.1,vol:.07,att:.15,lp:500,q:3,vib:[13,9]});
     hiss(fx,{t:t+1.05,dur:.25,vol:.35,ft:'highpass',f:1400,q:.7,att:.002});
@@ -1156,9 +1158,9 @@ const Snd=(()=>{
     else if(e.t==='otterSigns'||e.t==='otterIn')otterWarn();
     else if(e.t==='otterKill'||e.t==='poached')dread();
     else if(e.t==='poachCaught')chime();
-    else if(e.t==='tree'){if(!clip(fx,'fence',{vol:.8}))treeFall()}
+    else if(e.t==='tree')demolish();
   }
-  return{cfg,set,update,event,unlock,cat,music:on=>on?playMusic():stopMusic(),muVol:v=>{cfg.muVol=v;persist();if(ac&&cfg.mu)mu.gain.setTargetAtTime(v,ac.currentTime,.05)},bird:(k,pan,big)=>{if(!ac||ac.state!=='running'||!cfg.on||!cfg.bg)return;if(k==='quack'){if(!flock(pan))duck(pan,1+Math.random()*3|0)}else if(k==='wings')wings(pan);else paddle(pan,big)},crash:(big,pan)=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.bg)carp(big,pan)},build:()=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.fx)build()},test:()=>{unlock();if(ac&&cfg.fx)setTimeout(()=>bite(1,0),60)}};
+  return{cfg,set,update,event,unlock,cat,music:on=>on?playMusic():stopMusic(),muVol:v=>{cfg.muVol=v;persist();if(ac&&cfg.mu)mu.gain.setTargetAtTime(v,ac.currentTime,.05)},bird:(k,pan,big)=>{if(!ac||ac.state!=='running'||!cfg.on||!cfg.bg)return;if(k==='quack'){if(!flock(pan))duck(pan,1+Math.random()*3|0)}else if(k==='wings')wings(pan);else paddle(pan,big)},crash:(big,pan)=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.bg)carp(big,pan)},build:()=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.fx)build()},demolish:()=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.fx)demolish()},test:()=>{unlock();if(ac&&cfg.fx)setTimeout(()=>bite(1,0),60)}};
 })();
 
 /* ================= UI ================= */
@@ -1513,7 +1515,7 @@ function pick(sx,sy){
 function tap(t){
   if(!t)return;
   if(mode==='build'){const r=Sim.place(t.x,t.y);if(r.ok){toast(`Swim ${r.peg} built`);Snd.build();save();if(Sim.s.swims.length>=MAX_SWIMS)mode='look'}else toast(r.why)}
-  else if(mode==='remove'){const r=Sim.remove(t.x,t.y);if(r.ok){toast(`Swim ${r.w.peg} removed · ${money(SWIM_COST/2)} back`);save()}else toast(r.why)}
+  else if(mode==='remove'){const r=Sim.remove(t.x,t.y);if(r.ok){toast(`Swim ${r.w.peg} removed · ${money(SWIM_COST/2)} back`);Snd.demolish();save()}else toast(r.why)}
   else sel=(sel&&sel.x===t.x&&sel.y===t.y)?null:t;
   info();
 }
