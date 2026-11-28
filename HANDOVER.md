@@ -1,0 +1,102 @@
+# Fishery Tycoon: handover
+
+Give this file and `index.html` to Claude on the new account and say:
+"This is a game I've been building with Claude. Read HANDOVER.md, then carry on from 'Next steps'."
+
+## What it is
+An isometric carp fishery management game that runs in the browser. You run a UK-style carp lake: build swims, grow carp, take bookings and set prices, chase lake records, and fight off oxygen crashes, otters and poachers. It's built for playing on a phone.
+
+The whole game is one self-contained file, `index.html`. It's plain HTML, CSS and canvas JavaScript, with no build step and no libraries. The only outside resource is Google Fonts (Baloo 2 and Inter), and it falls back to system fonts if those don't load. Saves go to `localStorage`, under the key `fishery-tycoon-m0`, with save-format versions v1 to v6 that upgrade automatically.
+
+The owner plans to host it on GitHub Pages in a public repo called `fishery-tycoon`, so they can commit and push updates. That repo hasn't been created yet.
+
+## How the code is laid out (inside index.html)
+- **Constants:** varieties, names, feed levels, stock packs, ticket prices, weather tables, security items, and helpers (`money`, `fmtLb`, `rng`).
+- **`Sim` object:** game rules only, no drawing. It's testable in Node by cutting the script at `/* ================= VIEW`.
+  - Key methods: `fresh`, `init*` (state and migrations), `gen` (map), `advance(mins)` (an hourly loop that calls `hourly` and `daily`), `daily`, `hourly`, `weather`, `heat`, `oxygen`, `otterNight`, `poachCheck`, `raidEnd`, `chase`, `hook` (catches), `arrive`, `depart`, `accept`, `decline`, `pay(v,cat)` (money goes through a ledger), `buy`, `sell`, `rename`, `repair`, `buyAer`, `buySec`.
+- **VIEW:** the isometric canvas renderer.
+  - Water tiles are drawn first, then fish shadows, ripples, aerators, the otter and gasping bubbles, then land tiles. After that, all objects (trees, hut, fence pieces, swims, bivvies) are depth-sorted by x+y and drawn back to front.
+  - Weather particles, lighting, the night overlay, bivvy glows and the poacher torch are drawn in screen space.
+- **UI:**
+  - Header: lake name (tap to rename), weather icon, temperatures, money (red at £0 or below), a speed icon and a fixed-width clock.
+  - Bottom bar: speed buttons (pause, 1×, 10×, 50×), Build, Stock, Records, Business, Lake and a ☰ menu.
+  - Floating inbox button with an unread badge.
+  - Each sheet (Stock, Records, Business, Lake, Inbox) has its own `render*()` function. Events from `advance()` are turned into toasts and pop-ups in `frame()`.
+- **Debug hook:** `window.fisheryDebug = {Sim, save, carpSVG}`. It's used for testing, but **remove it before a public release**, because players could use it to give themselves money.
+
+## Features built so far
+- **Map:** Willow Pond is generated from a fixed seed, with an island, depth shading, reeds, a footpath, a car park, a hut, and trees (oak, weeping willow, silver birch, Scots pine, hawthorn).
+  - Swims are wooden platforms with peg boards, up to 6 at £250 each. Build mode has Place, Remove and Done.
+  - The camera supports drag, pinch and wheel zoom.
+- **Calendar:** 4 seasons of 30 days each, so a year is 120 days, plus weekdays. Per-day rates are scaled by `YS = 365/120`, so a carp still gets a full year of growth per in-game year.
+- **Seasons and weather:** buds, autumn colours, falling leaves, bare winter trees, rain with ripples, snow that settles and melts, frost, fog, wind and cloud. Summer heatwave spells push the water to about 26°.
+- **Fish:**
+  - Every fish is an individual with variety, sex, age, weight, growth potential, health and wariness.
+  - Growth depends on water temperature, feeding, stocking density and health. Fish lose weight in winter, and spawning in summer costs them weight but adds young fish.
+  - Carp over 22lb get an automatic name, and the player can rename them.
+  - Each fish has an SVG portrait (anatomically drawn carp, a different look for each variety), a weight graph (weighed every 10 days) and a capture history.
+  - On the map, fish show as top-down carp shadows with smoothly swishing tails.
+- **Feeding:**
+
+  | Level | Cost | Growth | Spawning | Bites |
+  |---|---|---|---|---|
+  | None | Free | None | Fewer young fish | More |
+  | Light | £6 a day | Normal | Normal | Normal |
+  | Heavy | £15 a day | 1.3× | More young fish | Fewer |
+
+  - Thirty days without food means starvation: carp lose weight and die. The inbox warns at 20 and 27 days.
+- **Anglers:**
+  - Anglers book through inbox requests, which the player must accept one by one; there is no "accept all". Walk-ins can also turn up in the morning.
+  - Session types are day tickets, 24 hours and 48 hours, with bivvies glowing at night.
+  - Bites depend on temperature, time of day, weather, how many fish there are, angler skill, feeding and oxygen.
+  - Pop-ups show money paid, fish caught and records. When anglers leave, a speech bubble shows a happy face if they caught and a sad face if they blanked.
+- **Records screen:** the lake record with a portrait, records for each variety, the top 10 captures, the latest catches, who's on the bank now, and this year's stats.
+- **Business screen:**
+  - **Prices:** what anglers expect to pay, demand bars, and peak pricing (+0% to +50%) for summer and weekends.
+  - **Bookings:** a 10-day calendar that scrolls on its own, with a pinned peg column.
+  - **Finance:** a ledger split by category and by season.
+  - **Reviews:** star ratings plus generated comments.
+- **Inbox:** booking requests, which expire after about 36 game hours or before the start date. An unanswered request is cancelled, and 70% of those anglers leave a 1 or 2 star review.
+  - A receptionist (£25 a day) auto-accepts requests, and quits when money reaches £0 or below.
+  - Messages include cancellations, no-shows, hunger warnings and incidents.
+- **Reputation:** 0 to 100, shown as stars. It's driven by catches, value for money, blanks, missed requests and threats, and expectations rise as reputation does. It boosts demand and what anglers expect to pay.
+- **Lake screen:**
+  - **Water:** dissolved oxygen is simulated hourly (saturation, algae, respiration, wind, aerators), with a 48-hour graph.
+    - Below 4 mg/L the carp stop feeding; below 2.5 they die, the biggest first.
+    - Aerators cost £600 each, up to 3, with Off, Auto and On settings, and cost £0.50 an hour each while running.
+  - **Fence:** 16 perimeter sections that wear down (storms and fallen trees make it worse). Below 25% a section has a gap.
+    - Otters arrive in stages: prints first, then night visits, then kills. Repairs cost about £1.20 per % of damage.
+  - **Security:**
+    - Poaching risk is based on named fish and the lake record.
+    - Defences: a locked gate (£300, −25%), CCTV (£1,200, −50%) and a night bailiff (£40 a day, −60%, who catches poachers half the time).
+    - **Live raids:** a poacher appears on the bank with a head torch for 4 game hours. The game drops to 1× and the camera pans to them. Tapping them chases them off; missing them means 1 or 2 big fish are stolen. Tip-offs also drop the game to 1×.
+- **Settings:** "Pause while menus are open" is on by default.
+- **No fixed bills:** the only running costs are feeding, staff wages, aerator power, repairs and equipment.
+
+## Design decisions the owner made (keep these)
+- Seasons last 30 days.
+- The speeds are pause, 1×, 10× and 50×. A 3× speed was removed.
+- Weather is shown as icons, not text. Money sits at the top right, with the time and date underneath, and the date has no "of 30".
+- Lakes can be renamed, and there's no subheading under the lake name.
+- Auto-accepting bookings is a paid feature (the receptionist). Requests must be accepted one at a time.
+- There are no fixed insurance or upkeep bills. Negative money shows in red, and the receptionist quits when money reaches £0 or below.
+- The bottom-bar tab is called Finance, not Money.
+- Poachers are tapped to chase them off, and the game slows to 1× when they or a tip-off appear.
+- Builds should be checked in headless Chrome or Playwright screenshots, and balance by simulating years in Node.
+
+## Balance notes (from simulated years, 6 swims)
+- Default prices bring in about £4–5k profit a year at about 2.5–3 stars, from about 300 visits and about 250–300 catches a year. Roughly half of all sessions blank.
+- With no aerator, the first summer heatwave can wipe out the lake. The owner was offered the option of starting Willow Pond with one aerator but hasn't decided yet.
+- A receptionist costs about £3k a year.
+
+## Next steps (agreed roadmap)
+1. **GitHub hosting:**
+   - Create the public repo `fishery-tycoon` and turn on GitHub Pages.
+   - Add a README.
+   - Remove `fisheryDebug` from the published build.
+2. **Phase 6, progression:**
+   - Buy more lakes. Planned: Reed Mere (4 acres, 12 swims), Estate Lake (8 acres, 18), Gravel Pit (25 acres, 30, 50lb+) and a "Legend" water. Each would be unlocked with money and a star rating, and have its own map and simulation, chosen from a map screen.
+   - Staff: a bailiff exists already. Add a groundskeeper (fence repairs), a fishery manager and a fish-care specialist.
+   - A proper build menu: café, tackle shop, toilets, lodge and trees. Facilities would raise satisfaction and prices.
+   - Possibly a secure stock pond for hiding named fish from poachers.
+3. **Phase 7, polish:** sound, a tutorial, balancing, achievements, more events (disease, floods, herons) and save export or import.

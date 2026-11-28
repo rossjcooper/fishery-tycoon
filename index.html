@@ -1,0 +1,1237 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Fishery Tycoon Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, playful management sim, tidy like a shipped mobile game
+   IDEA: a painted fishery signboard laid over a living map of the lake
+   PICTURE: the isometric Willow Pond fills the whole screen
+   COLOUR and TYPE: meadow green, pond teal, carp-orange accent; Baloo 2 + Inter
+   LAYOUT: map full screen, HUD strip on top, toolbar and info card at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#4a7a3c,#24402a);--panel:rgba(18,34,24,.92);--panel2:#2a4433;--ink:#f3f7f1;--muted:#b8cbbd;--acc:#ff7b39;--ok:#8be07a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.4 Inter,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;background:var(--panel);box-shadow:0 2px 12px rgba(0,0,0,.3)}
+.name{font:700 22px/1 "Baloo 2",sans-serif;letter-spacing:.2px}
+.name{display:inline-flex;align-items:center;gap:6px;background:none;padding:0;min-height:32px;min-width:0;border-radius:8px;text-align:left;color:var(--ink);max-width:100%}.name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.name svg{flex:none;opacity:.6}
+.txt{font:600 16px Inter,sans-serif;padding:0 12px;min-height:44px;border-radius:12px;border:2px solid var(--acc);background:#0f1c14;color:var(--ink);-webkit-user-select:text;user-select:text;width:100%}
+.stat{font-weight:600;white-space:nowrap}.stat small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+#money.neg{color:#ff6b5b}
+.tm{display:inline-block;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+.spd{display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-1px}
+#money{font:700 22px/1 "Baloo 2",sans-serif;color:var(--ok);white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:var(--panel)}
+button{font:600 15px Inter,sans-serif;color:var(--ink);background:var(--panel2);border:0;border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{background:var(--acc);color:#1b1208}
+.seg{display:flex;gap:4px;background:rgba(0,0,0,.25);padding:4px;border-radius:14px}
+.seg button{min-width:46px;padding:0 8px;border-radius:10px}
+.grow{flex:1}
+.zoom{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.zoom button{background:var(--panel);font-size:22px;width:48px;height:48px;padding:0}
+#info{position:fixed;left:12px;bottom:calc(var(--barH,84px) + 10px);max-width:min(380px,calc(100% - 80px));background:var(--panel);border-radius:16px;padding:12px 40px 12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+#info h3{margin:0 0 2px;font:700 19px/1.15 "Baloo 2",sans-serif}
+#info p{margin:0;color:var(--muted);font-size:14px}
+#info .x{position:absolute;top:4px;right:4px;background:none;font-size:20px;min-width:40px;min-height:40px;padding:0}
+#toast{position:fixed;z-index:5;left:50%;top:96px;transform:translateX(-50%);background:#fff;color:#17261d;font-weight:700;padding:10px 16px;border-radius:999px;box-shadow:0 6px 18px rgba(0,0,0,.3);opacity:0;transition:opacity .25s;pointer-events:none;max-width:min(92vw,520px);width:max-content;text-align:center;border-radius:16px}
+#toast.show{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:20px}
+.modal.open{display:grid}
+.card{background:#17261d;border-radius:18px;padding:20px;width:min(360px,100%);display:grid;gap:10px}
+.card h2{margin:0;font:700 26px/1.05 "Baloo 2",sans-serif}
+.card p{margin:0 0 6px;color:var(--muted)}
+.danger{background:#7a2a1f}
+.sheet{place-items:end center;padding:0}
+.sheet .panel{background:#17261d;width:min(720px,100%);max-height:88dvh;overflow-y:auto;overflow-x:hidden;border-radius:20px 20px 0 0;padding:0 16px calc(env(safe-area-inset-bottom) + 20px)}
+.ph{display:flex;align-items:center;gap:10px;position:sticky;top:0;background:#17261d;padding:14px 0 10px;z-index:1}
+.ph h2{margin:0;font:700 28px/1 "Baloo 2",sans-serif;flex:1}
+.tiles,.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.tile{background:var(--panel2);border-radius:12px;padding:10px 12px}
+.tile b{display:block;font:700 21px/1.15 "Baloo 2",sans-serif}.tile span{font-size:13px;color:var(--muted)}
+.meter{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;margin:6px 0 2px}.meter i{display:block;height:100%;border-radius:6px}
+h4{margin:18px 0 8px;font:700 19px/1.1 "Baloo 2",sans-serif}
+.packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.pack{background:var(--panel2);border-radius:12px;padding:12px;display:grid;gap:6px;align-content:start}
+.pack p,.note{margin:0;font-size:13px;color:var(--muted)}
+.pack button,.go{background:var(--acc);color:#1b1208}
+button:disabled{opacity:.45;cursor:default}
+.list{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:10px;align-items:center;border-radius:12px;padding:6px 12px 6px 6px;text-align:left;min-height:56px;width:100%;font-weight:400}
+.row .n,.row .v{display:block}.row .n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row .v{font-size:13px;color:var(--muted)}
+.row .w{font:700 18px/1.1 "Baloo 2",sans-serif;text-align:right;white-space:nowrap}.row .w small{display:block;font:600 12px Inter,sans-serif;color:var(--ok)}
+.row .w small.dn{color:#ff9a8a}
+.fishbig{background:linear-gradient(#2d6470,#1b3d46);border-radius:16px;padding:14px;display:grid;place-items:center;margin-bottom:10px}
+.fishbig svg{width:min(320px,100%);height:auto}
+.gfig{position:relative;height:170px;background:var(--panel2);border-radius:12px}.gfig svg{position:absolute;inset:0;width:100%;height:100%}
+.tt{display:flex;align-items:center;gap:10px;margin-bottom:8px}.tt h2{flex:1;margin:0;font:700 30px/1.05 "Baloo 2",sans-serif;overflow-wrap:anywhere}
+.rn{display:flex;gap:8px;margin-bottom:10px}.rn input{flex:1;min-width:0;font:600 16px Inter,sans-serif;padding:0 12px;min-height:44px;border-radius:12px;border:2px solid var(--acc);background:#0f1c14;color:var(--ink);-webkit-user-select:text;user-select:text}
+.hl,.hr{display:grid;gap:8px;align-content:start}.hr{justify-items:end;text-align:right}
+.wx{display:flex;align-items:center;gap:3px}.wx svg{flex:none;display:block}.wx span{margin-left:4px}.wx b{font:700 17px/1 "Baloo 2",sans-serif}.wx small{font-size:11px}
+.rl{display:grid;gap:6px}.rr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:10px 12px}
+.rr .k{font:700 16px "Baloo 2",sans-serif;color:var(--muted)}.rr b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rr span{font-size:13px;color:var(--muted)}.rr .w{font:700 18px/1.1 "Baloo 2",sans-serif;white-space:nowrap;text-align:right;color:var(--ink)}
+.hero{background:linear-gradient(#2d6470,#1b3d46);border-radius:16px;padding:14px;margin-bottom:10px;text-align:center}.hero svg{width:min(300px,100%);height:auto}.hero .big{font:700 40px/1 "Baloo 2",sans-serif;margin-top:6px}.hero p{margin:4px 0 0;color:#d5e6e8}
+.stars{display:inline-flex;gap:2px;vertical-align:-3px}
+.cal{border-collapse:separate;border-spacing:3px;font-size:12px}.cal th{font-weight:600;color:var(--muted);padding:2px 4px;white-space:nowrap}.cal th.we{color:var(--ink)}.cal td{min-width:46px;height:34px;border-radius:7px;background:rgba(255,255,255,.05);text-align:center;padding:2px;white-space:nowrap;overflow:hidden}
+.cal td.day{background:#3d6b8a}.cal td.h24{background:#8a6a2f}.cal td.h48{background:#7a3f6e}.cal td.on{outline:2px solid var(--ok)}.cal .pk{font-size:11px;color:var(--muted);text-align:left;padding-right:6px}
+.key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);margin:8px 0}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:12px}.pr b{display:block}.pr .ctl{display:flex;align-items:center;gap:6px}.pr .ctl strong{font:700 22px/1 "Baloo 2",sans-serif;min-width:54px;text-align:center}
+.pr .ctl button{min-width:44px;padding:0;font-size:20px}.dm{height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px;max-width:220px}.dm i{display:block;height:100%}
+.mt{width:100%;border-collapse:collapse;font-size:14px}.mt td,.mt th{padding:7px 4px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}.mt td.n,.mt th.n{text-align:right;white-space:nowrap}.mt .pos{color:var(--ok)}.mt .neg{color:#ff9a8a}.mt tr.tot td{font-weight:700}
+.tile b .pos,.tile b .neg{font-size:inherit}
+.rv{background:var(--panel2);border-radius:12px;padding:10px 12px}.rv p{margin:4px 0 0}.rv span{font-size:13px;color:var(--muted)}
+.scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.cal .pk{position:sticky;left:0;z-index:1;background:#17261d;box-shadow:-4px 0 0 #17261d,4px 0 0 #17261d}.cal thead th:first-child{position:sticky;left:0;z-index:1;background:#17261d}
+.rqc .row2 button:not(.go){background:rgba(255,255,255,.1)}
+.cal td.rq{background:transparent;border:2px dashed rgba(255,255,255,.3);color:var(--muted)}
+.ibtn{position:fixed;right:12px;top:calc(var(--hudH,100px) + 12px);width:48px;height:48px;padding:0;background:var(--panel);display:grid;place-items:center;border-radius:14px}
+.ibtn .bd{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--acc);color:#1b1208;font:700 12px/22px Inter,sans-serif;padding:0 6px;display:none}
+.ibtn.has .bd{display:block}.ibtn.bump{animation:bump .5s}@keyframes bump{30%{transform:scale(1.18)}}
+.rqc{background:var(--panel2);border-radius:12px;padding:12px;display:grid;gap:8px}.rqc .row2{display:flex;gap:8px}.rqc .row2 button{flex:1}
+.msg{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;align-items:start;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}.msg i{width:8px;height:8px;border-radius:4px;margin-top:6px;background:transparent}.msg.un i{background:var(--acc)}.msg span{display:block;font-size:12px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.ibtn.bump{animation:none}}
+#bLake{position:relative}#bLake .dot{display:none;position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:5px;background:#ff5a4a}#bLake.alert .dot{display:block}
+#bMenu{padding:0;width:44px}
+.do{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.do b{font:700 44px/1 "Baloo 2",sans-serif}.tile .chip{color:#14211a}.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px;color:#14211a}
+.scale{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#d9473a 0 20.8%,#f2a14e 20.8% 33.3%,#f2d24e 33.3% 50%,#7fd36b 50%);margin:10px 0 4px}.scale i{position:absolute;top:-4px;width:4px;height:20px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #17261d}
+.sl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.fs{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:8px 10px}.fs .fbar{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.fs .fbar i{display:block;height:100%}.fs b{font-size:14px}.fs small{display:block;font-size:12px;color:var(--muted)}.fs button{min-height:40px;padding:0 12px;font-size:14px}
+@media(max-width:600px){.name{font-size:19px}.bar .grow,.hs{display:none}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style></head><body>
+<canvas id="map" aria-label="Isometric map of Willow Pond"></canvas>
+<header class="hud">
+  <div class="hl">
+    <button class="name" id="lakeName" aria-label="Rename lake"><span id="lakeTxt">Willow Pond</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M11 2l3 3-8 8H3v-3z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
+    <div class="stat wx" id="wx" role="img"></div>
+  </div>
+  <div class="hr">
+    <div id="money">£5,000</div>
+    <div class="stat" id="clock">06:00<small>Spring · day 1 · Year 1</small></div>
+  </div>
+</header>
+<button class="ibtn" id="bInbox" aria-label="Inbox"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="#f3f7f1" stroke-width="1.8"/><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="#f3f7f1" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="bd" id="ibd">0</span></button>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<div id="info" role="status"><button class="x" id="infoX" aria-label="Close">×</button><h3 id="infoT"></h3><p id="infoP"></p><div id="infoX2"></div></div>
+<div id="toast"></div>
+<nav class="bar" id="bar">
+  <div class="seg" id="speed"><button data-sp="0" aria-label="Pause">II</button><button data-sp="1">1×</button><button data-sp="10">10×</button><button data-sp="50">50×</button></div>
+  <span class="grow"></span>
+  <button id="bBuild">Build<span class="hs"> swim · £250</span></button>
+  <button id="bStock">Stock</button>
+  <button id="bRec">Records</button>
+  <button id="bBiz">Business</button>
+  <button id="bLake">Lake<i class="dot"></i></button>
+  <button id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+</nav>
+<div class="modal sheet" id="inbox"><div class="panel" id="inPanel">
+  <div class="ph"><h2>Inbox</h2><button id="inClose">Close</button></div>
+  <div id="inBody"></div>
+</div></div>
+<div class="modal sheet" id="lake"><div class="panel" id="lkPanel">
+  <div class="ph"><h2>Lake</h2><button id="lkClose">Close</button></div>
+  <div id="lkBody"></div>
+</div></div>
+<div class="modal sheet" id="biz"><div class="panel" id="bizPanel">
+  <div class="ph"><h2>Business</h2><button id="bzClose">Close</button></div>
+  <div id="bzBody"></div>
+</div></div>
+<div class="modal sheet" id="records"><div class="panel" id="recPanel">
+  <div class="ph"><h2>Records</h2><button id="rClose">Close</button></div>
+  <div id="rBody"></div>
+</div></div>
+<div class="modal sheet" id="stock"><div class="panel" id="stockPanel">
+  <div class="ph"><h2>Stock</h2><button id="sClose">Close</button></div>
+  <div id="sBody"></div>
+</div></div>
+<div class="modal" id="menu"><div class="card">
+  <h2>Fishery office</h2>
+  <p>Your progress saves automatically on this device.</p>
+  <div class="tile" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span><b style="font-size:16px">Pause while menus are open</b><span>Time stops when a screen or pop-up is open, so you don't miss bookings.</span></span><div class="seg" id="setPause"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+  <button id="mLake">Rename the lake</button>
+  <button id="mCentre">Centre the map</button>
+  <button id="mNew" class="danger">Start a new game</button>
+  <button id="mClose">Close</button>
+</div></div>
+<div class="modal" id="lakeDlg"><form class="card" id="lakeForm">
+  <h2>Rename the lake</h2><p>Anglers will see this name.</p>
+  <input id="lakeIn" class="txt" maxlength="28" autocomplete="off" enterkeyhint="done" aria-label="Lake name">
+  <button class="go">Save</button><button type="button" id="lakeCancel">Cancel</button>
+</form></div>
+<div class="modal" id="confirm"><div class="card">
+  <h2>Start again?</h2><p>This clears your swims, money and date.</p>
+  <button id="cYes" class="danger">Yes, start a new game</button><button id="cNo">Cancel</button>
+</div></div>
+<script>
+{
+const N=28,TW=64,TH=32,EL=8,SWIM_COST=250,MAX_SWIMS=6,KEY='fishery-tycoon-m0';
+const $=id=>document.getElementById(id);
+function rng(seed){let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+const SEASONS=['Spring','Summer','Autumn','Winter'],YEAR=120,SEASON_LEN=30,WEIGH=10,YS=365/YEAR;
+
+const VAR={common:{n:'Common',col:'#b08a3e'},mirror:{n:'Mirror',col:'#b8903f'},linear:{n:'Linear',col:'#a98a40'},leather:{n:'Leather',col:'#7d6a44'},fully:{n:'Fully scaled',col:'#b5853a'},ghost:{n:'Ghost',col:'#d6d2c6'}};
+const NAMES=['Scaly','Half Lin','Pearl','Old Leather','Smokey','Blossom','Shoulders','Big Lips','The Pet','Scarface','Two Tone','Bramble','Moss','Jupiter','Nelson','Clover','Patch','Bertie','Duchess','Long Tom','Bronze','Treacle','Buttons','The Dark One','Lucky','Biscuit','Marmalade','Kingfisher','Mallard','Conker'];
+const LAKE={acres:1.5,cap:1,carry:600,nameAt:22};
+const FEED=[{n:'None',cost:0,food:0,bite:1.4,spawn:.4},{n:'Light',cost:6,food:1,bite:1,spawn:1},{n:'Heavy',cost:15,food:1.3,bite:.75,spawn:1.6}],STARVE=30;
+const PACKS=[
+  {id:'singles',n:'Singles',d:'5 carp, 3–6lb. Cheap, and they grow quickly.',cost:450,count:5,lb:[3,6],pot:[20,28]},
+  {id:'doubles',n:'Doubles',d:'4 carp, 10–14lb. Bigger fish for anglers straight away.',cost:1400,count:4,lb:[10,14],pot:[22,30]},
+  {id:'premium',n:'Premium strain',d:'4 carp, 6–9lb, from a top farm. High growth potential.',cost:1600,count:4,lb:[6,9],pot:[28,34]}];
+const WEATHER={
+  Winter:[['Rain',.25],['Showers',.15],['Cloudy',.25],['Fog',.1],['Windy',.1],['Sunny',.15]],
+  Spring:[['Showers',.3],['Rain',.1],['Cloudy',.2],['Windy',.1],['Sunny',.3]],
+  Summer:[['Sunny',.5],['Cloudy',.2],['Showers',.15],['Rain',.05],['Windy',.1]],
+  Autumn:[['Rain',.2],['Showers',.2],['Cloudy',.2],['Fog',.12],['Windy',.15],['Sunny',.13]]};
+const AER={cost:600,max:3,run:.5},SEC={gate:{n:'Locked gate',cost:300,mult:.75},cctv:{n:'CCTV cameras',cost:1200,mult:.5}},BAILIFF=40,FENCE_GAP=25;
+const SIDES=['North','East','South','West'];
+const satDO=T=>14.62-.3898*T+.006969*T*T-.00005896*T*T*T;
+const ANG_FIRST=['Dave','Steve','Gaz','Mick','Lee','Tom','Jack','Rob','Paul','Chris','Sam','Ben','Kev','Andy','Dan','Mark','Pete','Rich','Jo','Emma','Sophie','Kate','Al','Terry','Nick','Wayne','Jamie','Ollie','Craig','Shaun','Lou','Bex'];
+const TICKETS={day:{n:'Day ticket',price:15},h24:{n:'24-hour session',price:25},h48:{n:'48-hour session',price:45}};
+const BASE_PRICE={day:15,h24:25,h48:45},NIGHTS={day:1,h24:1,h48:2},DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],RECEPTION=25;
+const CATS={tickets:'Ticket sales',fishSales:'Fish sold',feed:'Feeding',bills:'Rates, insurance and upkeep',staff:'Staff wages',equipment:'Equipment',power:'Aerator power',repairs:'Fence repairs',stocking:'New stock',building:'Building'};
+const SEASON_DEMAND=[.55,.8,.6,.25],WX_BITE={Sunny:.85,Cloudy:1.2,Showers:1.2,Rain:1.15,Windy:1.2,Fog:1};
+const todBite=h=>(h>=4&&h<9)||(h>=18&&h<22)?1.6:(h>=22||h<4)?1.1:(h>=11&&h<16)?.6:1;
+const speedIcon=sp=>{const c=sp?'#8be07a':'#ff7b39',t=(x)=>`<path d="M${x} 3l${sp===1?10:7} 7-${sp===1?10:7} 7z" fill="${c}"/>`;
+  const body=sp===0?`<rect x="3" y="3" width="4.5" height="14" rx="1.2" fill="${c}"/><rect x="12.5" y="3" width="4.5" height="14" rx="1.2" fill="${c}"/>`:sp===1?t(5):sp===10?t(2)+t(10):`<path d="M0 4l5 6-5 6zM6 4l5 6-5 6zM12 4l5 6-5 6z" fill="${c}"/>`;
+  return `<svg class="spd" viewBox="0 0 20 20" role="img" aria-label="${sp===0?'Paused':sp===1?'Playing':'Fast forward '+sp+'×'}">${body}</svg>`};
+const money=n=>(n<0?'−£':'£')+Math.abs(Math.round(n)).toLocaleString('en-GB');
+const fishName0=f=>f.name||`${VAR[f.var].n} no. ${f.id}`;
+const fmtLb=lb=>{let p=Math.floor(lb),o=Math.round((lb-p)*16);if(o===16){p++;o=0}return `${p}lb ${o}oz`};
+const tempF=T=>T<8?0:T<22?(T-8)/14:T<=26?1:Math.max(0,1-(T-26)/6);
+
+/* ================= SIM: game state and rules, no drawing ================= */
+const Sim={
+  map:null,s:null,
+  fresh(){const s={v:6,seed:20261128,min:360,day:0,money:5000,speed:1,swims:[]};this.initStock(s);this.initAnglers(s);this.initBiz(s);this.initLake(s);return s},
+  initLake(s){const r=rng(s.seed+77);s.water=s.water||{do:8.5,algae:.2,hist:[],low:8.5,alert:0};s.aer=s.aer||{n:0,mode:'auto',on:false};
+    s.fence=s.fence||Array.from({length:16},()=>Math.round(40+r()*55));s.otter=s.otter||{state:'none',seg:-1,quiet:0};s.sec=s.sec||{gate:false,cctv:false,bailiff:false};s.poachWarn=s.poachWarn??-99;s.incidents=s.incidents||[]},
+  initBiz(s){s.prices=s.prices||{...BASE_PRICE};s.peakPct=s.peakPct??20;s.bookings=s.bookings||[];s.ledger=s.ledger||{};s.reviews=s.reviews||[];s.requests=s.requests||[];s.inbox=s.inbox||[];s.autoAccept=s.autoAccept??false;s.nextMsg=s.nextMsg||1},
+  initAnglers(s){s.rep=s.rep??30;s.anglers=s.anglers||[];s.nextAngler=s.nextAngler||1;s.records=s.records||{big:null,vars:{},top:[],log:[]};s.stats=s.stats||{}},
+  initStock(s){
+    const r=rng(s.seed+5);s.fish=[];s.nextFish=1;s.feed=1;s.spawnYr=0;
+    for(const [n,a,b] of [[1,26,28],[3,19,23],[12,12,19],[15,6,12],[5,2,5]])
+      for(let i=0;i<n;i++){const lb=a+r()*(b-a);this.mkFish(s,r,lb,Math.max(lb*1.12,20+r()*12),'Came with the lake')}
+  },
+  mkFish(s,r,lb,pot,src,age){
+    const vs=['common','common','common','mirror','mirror','mirror','linear','leather','fully','ghost'];
+    const f={id:s.nextFish++,name:'',var:vs[r()*vs.length|0],sex:r()<.5?'F':'M',age:age??Math.max(1,1.5+lb/2.4+(r()-.5)*3),lb,pot,health:1,stocked:s.day,src,hist:[[s.day,+lb.toFixed(2)]]};
+    s.fish.push(f);this.nameCheck(s,f);return f;
+  },
+  nameCheck(s,f){
+    if(f.name||f.lb<LAKE.nameAt)return false;
+    const used=new Set(s.fish.map(x=>x.name)),free=NAMES.filter(n=>!used.has(n));
+    f.name=free.length?free[(f.id*7)%free.length]:`Big ${VAR[f.var].n} ${f.id}`;return true;
+  },
+  cond(){
+    const s=this.s,T=this.weather().water,bio=s.fish.reduce((a,f)=>a+f.lb,0),per=bio/LAKE.acres,capy=LAKE.carry*(1+.3*s.feed);
+    return{T,tf:tempF(T),bio,per,ratio:per/capy,dens:Math.max(.15,Math.min(1.15,1.3-per/capy))};
+  },
+  daily(ev){
+    const s=this.s,c=this.cond(),fd=FEED[s.feed],r=rng(s.seed+s.day*31+7),d=this.date();
+    this.pay(-fd.cost,'feed');if(s.autoAccept)this.pay(-RECEPTION,'staff');
+    if(s.autoAccept&&s.money<=0){s.autoAccept=false;this.msg("Your receptionist has quit because the fishery couldn't pay their wages. Booking requests need answering yourself again.",'staff');ev.push({t:'quit'})}
+    this.lakeDaily(ev,d);
+    s.unfed=s.feed===0?(s.unfed||0)+1:0;const starving=s.unfed>=STARVE;
+    if(s.unfed===STARVE-10)this.msg(`Your carp haven't been fed for ${s.unfed} days. If they go ${STARVE} days without food they'll start to die.`,'hunger');
+    if(s.unfed===STARVE-3){this.msg(`Urgent: 3 days until your carp start starving. Set a feeding programme in Stock.`,'hunger');ev.push({t:'hungry',left:3})}
+    if(s.unfed===STARVE){this.msg('Your carp are starving. They are losing weight and some will die until you feed them again.','hunger');ev.push({t:'starving'})}
+    for(const f of s.fish){
+      f.age+=1/YEAR;if(starving){f.lb*=1-.004;f.health=Math.max(0,f.health-.02)}
+      if(c.tf>0&&s.water.low>=4)f.lb+=.0125*Math.pow(f.lb,2/3)*Math.max(0,1-(f.lb/(f.pot*LAKE.cap))**1.5)*c.tf*fd.food*Math.min(1,c.dens)*f.health*YS;
+      else f.lb*=1-.0003*YS;
+      if(f.age>26)f.lb*=1-.0002*YS*(f.age-26);
+      f.health=Math.max(0,Math.min(1,f.health+(c.dens<.45?-.004:.003)*YS));f.wary=Math.max(0,(f.wary||0)-.004*YS);
+      if(d.yd%WEIGH===0){f.hist.push([s.day,+f.lb.toFixed(2)]);if(f.hist.length>60)f.hist.shift()}
+      if(this.nameCheck(s,f))ev.push({t:'named',f});
+    }
+    s.fish=s.fish.filter(f=>{const p=((f.age>28?.0006*(f.age-28):0)+(f.health<.1?.05:0))*YS+(starving?Math.min(.12,.01*(s.unfed-STARVE+1)):0);if(r()<p){ev.push({t:'died',f});return false}return true});
+    if(d.si===1&&s.spawnYr!==d.yr&&c.T>=17){
+      s.spawnYr=d.yr;for(const f of s.fish)if(f.age>=4)f.lb*=.92+r()*.03;
+      const fry=Math.round(r()*5*Math.max(0,c.dens-.3)*fd.spawn);
+      for(let i=0;i<fry;i++)this.mkFish(s,r,.15+r()*.15,18+r()*12,'Born in the lake',0);
+      ev.push({t:'spawn',fry});
+    }
+  },
+  buy(id){
+    const s=this.s,p=PACKS.find(x=>x.id===id);if(!p)return{ok:false,why:'Unknown pack'};
+    if(s.money<p.cost)return{ok:false,why:'Not enough money'};
+    const r=rng(s.seed+s.day*13+s.nextFish*101);this.pay(-p.cost,'stocking');
+    for(let i=0;i<p.count;i++)this.mkFish(s,r,p.lb[0]+r()*(p.lb[1]-p.lb[0]),p.pot[0]+r()*(p.pot[1]-p.pot[0]),`Fish farm (${p.n})`);
+    return{ok:true,n:p.count};
+  },
+  rename(id,raw){
+    const s=this.s,f=s.fish.find(x=>x.id===id);if(!f)return{ok:false,why:'That carp is gone'};
+    if(!f.name&&f.lb<LAKE.nameAt)return{ok:false,why:`Carp can be named once they reach ${LAKE.nameAt}lb`};
+    const nm=String(raw).replace(/\s+/g,' ').trim().slice(0,24);
+    if(!nm)return{ok:false,why:'Type a name first'};
+    if(s.fish.some(x=>x!==f&&x.name&&x.name.toLowerCase()===nm.toLowerCase()))return{ok:false,why:'Another carp already has that name'};
+    f.name=nm;f.custom=true;return{ok:true,name:nm};
+  },
+  sell(id){const s=this.s,f=s.fish.find(x=>x.id===id);if(!f)return 0;const v=Math.round(f.lb*15);s.fish=s.fish.filter(x=>x!==f);this.pay(v,'fishSales');return v},
+  gen(seed){
+    const r=rng(seed),M=[],cx=13.5,cy=12.5,ph=[r()*6.28,r()*6.28,r()*6.28],ix=cx+2.6,iy=cy-1.8;
+    const R=a=>7.3*(1+.13*Math.sin(2*a+ph[0])+.08*Math.sin(3*a+ph[1])+.05*Math.sin(5*a+ph[2]));
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      const dx=x-cx,dy=y-cy,d=Math.hypot(dx,dy),rr=R(Math.atan2(dy,dx)),di=Math.hypot(x-ix,y-iy);
+      const island=di<1.5&&d<rr,water=d<rr&&!island;
+      let depth=0;
+      if(water){depth=1+(1-d/rr)*8.5-(di<3.2?(3.2-di)*1.6:0)+(r()-.5)*.8;depth=Math.max(.8,Math.min(9.5,depth))}
+      M.push({x,y,t:water?'water':'grass',depth:+depth.toFixed(1),sh:r(),tree:false,reed:false,hut:false,bank:false,island,out:d-rr});
+    }
+    this.map=M;
+    for(const t of M){
+      if(t.t==='water'){if(t.depth<2.4&&r()<.45)t.reed=true;continue}
+      if(t.x<=4&&t.y>=N-6&&t.y<=N-2)t.t='gravel';
+      else if(t.out>2.2&&t.out<3.3)t.t='path';
+    }
+    let px=5,py=N-4;
+    while(px<N&&py>=0){const t=this.tile(px,py);if(!t||t.t==='path'||t.t==='water')break;t.t='path';if((px+py)%2)px++;else py--}
+    const hut=this.tile(5,N-7);if(hut&&hut.t==='grass')hut.hut=true;
+    const r2=rng(seed+99),pick=(...o)=>{let q=r2(),i=0;while(q>o[i][1]&&i<o.length-1){q-=o[i][1];i++}return o[i][0]};
+    for(const t of M){
+      if(t.t!=='grass'||t.hut)continue;
+      const edge=t.x<1||t.y<1||t.x>N-2||t.y>N-2;
+      let has=false;
+      if(t.island)has=r()<.55;
+      else if(t.out>3.3)has=r()<(edge?.7:.28);
+      else if(t.out>1.2&&t.out<2.2)has=r()<.12;
+      if(!has)continue;
+      t.tree=t.island?pick(['willow',.6],['oak',.4]):t.out<2.2?pick(['willow',.7],['bush',.3]):edge?pick(['pine',.55],['oak',.25],['birch',.2]):pick(['oak',.38],['birch',.27],['pine',.15],['bush',.2]);
+    }
+    for(const t of M)t.bank=t.t==='grass'&&!t.tree&&!t.hut&&!t.island&&[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>this.tile(t.x+a,t.y+b)?.t==='water');
+  },
+  lakeName(){return this.s.lakeName||'Willow Pond'},
+  renameLake(raw){const nm=String(raw).replace(/\s+/g,' ').trim().slice(0,28);if(!nm)return{ok:false,why:'Type a name first'};this.s.lakeName=nm;return{ok:true,name:nm}},
+  tile(x,y){return x>=0&&y>=0&&x<N&&y<N?this.map[y*N+x]:null},
+  swimAt(x,y){return this.s.swims.find(w=>w.x===x&&w.y===y)},
+  canPlace(x,y){
+    const t=this.tile(x,y);
+    if(!t||!t.bank)return{ok:false,why:'Swims go on the open bank, right by the water'};
+    if(this.swimAt(x,y))return{ok:false,why:'There is already a swim here'};
+    if(this.s.swims.some(w=>Math.max(Math.abs(w.x-x),Math.abs(w.y-y))<2))return{ok:false,why:'Too close to another swim'};
+    if(this.s.swims.length>=MAX_SWIMS)return{ok:false,why:`${this.lakeName()} has room for 6 swims`};
+    if(this.s.money<SWIM_COST)return{ok:false,why:'Not enough money'};
+    return{ok:true};
+  },
+  place(x,y){const c=this.canPlace(x,y);if(!c.ok)return c;let peg=1;while(this.s.swims.some(w=>w.peg===peg))peg++;this.s.swims.push({x,y,peg});this.pay(-SWIM_COST,'building');return{ok:true,peg}},
+  remove(x,y){const w=this.swimAt(x,y);if(!w)return{ok:false,why:'Tap a swim to remove it'};if(this.anglerAt(w.peg))return{ok:false,why:'Someone is fishing there. Wait until they leave'};if(this.s.bookings.some(b=>b.peg===w.peg))return{ok:false,why:'This swim has bookings. Remove it once they have been fished'};this.s.swims=this.s.swims.filter(v=>v!==w);this.pay(SWIM_COST/2,'building');return{ok:true,w}},
+  anglerAt(peg){return this.s.anglers.find(a=>a.peg===peg)},
+  fishingDepth(x,y){let tot=0,n=0;for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){const t=this.tile(x+a,y+b);if(t?.t==='water'){tot+=t.depth;n++}}return n?tot/n:0},
+  date(day=this.s.day){const yd=((day%YEAR)+YEAR)%YEAR,si=Math.floor(yd/SEASON_LEN);return{yr:1+Math.floor(day/YEAR),yd,si,dow:((day%7)+7)%7,dn:DOW[((day%7)+7)%7],wk:((day%7)+7)%7>=5,season:SEASONS[si],sd:yd%SEASON_LEN+1,doy:Math.floor(59+yd*YS)%365}},
+  heat(day){const d=this.date(day);if(d.si!==1)return 0;const blk=Math.floor(day/6),rb=rng(this.s.seed+blk*131);if(rb()>.32)return 0;const pk=4+rb()*3.5,pos=(day%6)/5;return pk*Math.sin(Math.PI*Math.min(1,pos*1.15))},
+  weather(){
+    const s=this.s,{doy,season:sea}=this.date(),r=rng(s.seed+s.day*977),h=s.min/60;
+    const heat=this.heat(s.day);
+    const water=12-8*Math.cos(2*Math.PI*(doy-45)/365)+(r()-.5)+heat;
+    const air=water+1.5+(r()-.5)*(sea==='Winter'?10:6)+4*Math.sin(2*Math.PI*(h-9)/24)+heat*.6;
+    const W=WEATHER[sea];let q=r(),type=W[W.length-1][0];for(const [n,p] of W){if(q<p){type=n;break}q-=p}
+    if(heat>2)type=q<.85?'Sunny':'Cloudy';
+    const ph=r()*6.28,wet=type==='Rain'?.8:type==='Showers'?Math.min(1,Math.max(0,Math.sin(h*1.1+ph)-.35)*1.6):0;
+    const wind=heat>2?.04:type==='Windy'?.9:type==='Rain'?.5:type==='Showers'?.35:.12,snowing=wet>0&&air<=1;
+    const frost=!wet&&air<1.5?Math.min(1,(1.5-air)/3):0,fog=type==='Fog'?Math.max(0,Math.min(1,(12-h)/4))*.55:0;
+    let label=snowing?'Snow':type==='Showers'&&!wet?'Sunny spells':type==='Fog'&&!fog?'Overcast':type;
+    if(frost>.15&&!snowing&&!fog)label='Frosty, '+label.toLowerCase();
+    if(heat>2&&type==='Sunny')label='Heatwave';
+    return{heat,type,label,air:Math.round(air),water:Math.round(water),wet,snowing,wind,frost,fog};
+  },
+  advance(mins){const s=this.s,ev=[],w=this.weather();s.snow=s.snow||0;
+    if(w.snowing)s.snow=Math.min(1,s.snow+mins/420*w.wet);else if(s.snow>0)s.snow=Math.max(0,s.snow-mins/1440*(Math.max(0,w.air)*.5+(w.wet?1.2:.08)));
+    let left=mins;
+    while(left>1e-9){
+      const b=(Math.floor(s.min/60+1e-9)+1)*60,step=Math.min(left,b-s.min);s.min+=step;left-=step;
+      if(s.min>=b-1e-9){s.min=b;if(s.min>=1440){s.min-=1440;const s0=this.date().si;s.day++;this.daily(ev);ev.push({t:'day'});if(this.date().si!==s0)ev.push({t:'season'})}this.hourly(ev)}
+    }
+    return ev},
+  yearStats(){const y=this.date().yr,o=this.s.stats[y]??={catches:0,sessions:0,blanks:0,income:0};o.noshows??=0;o.cancels??=0;return o},
+  pay(v,cat){const s=this.s,k=Math.floor(s.day/SEASON_LEN),L=s.ledger[k]??={};L[cat]=(L[cat]||0)+v;s.money+=v;const ks=Object.keys(s.ledger).map(Number).sort((a,b)=>a-b);while(ks.length>12)delete s.ledger[ks.shift()]},
+  msg(text,kind='info'){const s=this.s;s.inbox.unshift({id:s.nextMsg++,text,kind,day:s.day,min:s.min,read:false});if(s.inbox.length>40)s.inbox.pop()},
+  freePegFor(q){const s=this.s,pegs=[q.peg,...s.swims.map(w=>w.peg).filter(p=>p!==q.peg)];return pegs.find(p=>s.swims.some(w=>w.peg===p)&&!this.taken(p,q.day,q.type,q.id))},
+  accept(id){const s=this.s,q=s.requests.find(x=>x.id===id);if(!q)return{ok:false,why:'That request has gone'};const peg=this.freePegFor(q);if(peg==null)return{ok:false,why:'No swim is free for those dates'};
+    s.requests=s.requests.filter(x=>x!==q);const b={...q,peg};delete b.expires;s.bookings.push(b);return{ok:true,b,moved:peg!==q.peg}},
+  decline(id){const s=this.s,q=s.requests.find(x=>x.id===id);if(!q)return;s.requests=s.requests.filter(x=>x!==q)},
+  incident(text,kind){this.msg(text,kind);const s=this.s;s.incidents.unshift({text,kind,day:s.day});if(s.incidents.length>30)s.incidents.pop()},
+  segName(i){return `${SIDES[i>>2]} ${(i&3)+1}`},
+  lakeDaily(ev,d){
+    const s=this.s,w=this.weather(),W=s.water,r=rng(s.seed+s.day*389);
+    const sunny=w.type==='Sunny'?1.6:w.type==='Cloudy'?.7:.5;
+    W.algae=Math.max(.08,Math.min(1,W.algae+(w.water>17?.035*sunny*(s.feed===2?1.4:1):-.04)-(w.wet?.02:0)));
+    W.low=W.do;
+    for(let i=0;i<16;i++){const old=s.fence[i];s.fence[i]=Math.max(0,s.fence[i]-(.25+r()*.5)-(w.wind>.4&&w.wet?r()*2:0));if(old>=FENCE_GAP&&s.fence[i]<FENCE_GAP){this.incident(`The fence at ${this.segName(i)} has worn through and there's now a gap. Otters can get in.`,'fence');ev.push({t:'gap',i})}}
+    if(r()<.012){const i=r()*16|0;s.fence[i]=Math.max(0,s.fence[i]-45);this.incident(`A tree came down on the fence at ${this.segName(i)}.`,'fence');ev.push({t:'tree',i})}
+    if(s.sec.bailiff)this.pay(-BAILIFF,'staff');
+  },
+  oxygen(h,w,ev){
+    const s=this.s,W=s.water,T=w.water,sat=satDO(T),A=W.algae,c=this.cond(),f=Math.pow(1.07,T-20);
+    const auto=W.do<6||((h<8||h>=20)&&T>18);s.aer.on=s.aer.n>0&&(s.aer.mode==='on'||(s.aer.mode==='auto'&&auto));
+    if(s.aer.on)this.pay(-AER.run*s.aer.n,'power');
+    const light=h>=7&&h<=19?Math.sin(Math.PI*(h-6)/14)*(w.type==='Sunny'?1:w.type==='Cloudy'||w.type==='Fog'?.45:.3):0;
+    const k=.06+w.wind*.25+(s.aer.on?.12*s.aer.n:0);
+    W.do=Math.max(.3,Math.min(sat*1.5,W.do+A*1.1*light-((.12+A*.55)*f+c.per/600*.25*f)+(sat-W.do)*k));
+    W.low=Math.min(W.low,W.do);W.hist.push(+W.do.toFixed(2));if(W.hist.length>48)W.hist.shift();
+    if(W.do<5&&W.alert<1&&T>16){W.alert=1;this.incident(`Oxygen is falling overnight (${W.do.toFixed(1)} mg/L). Hot, still weather and algae use it up. Aerators will help.`,'oxygen');ev.push({t:'o2',lvl:1})}
+    if(W.do<4&&W.alert<2){W.alert=2;this.incident(`Oxygen is low (${W.do.toFixed(1)} mg/L). The carp are gasping at the surface and have stopped feeding.`,'oxygen');ev.push({t:'o2',lvl:2})}
+    if(W.do<2.5){const r=rng(s.seed+s.day*24+h);let dead=[];s.fish=s.fish.filter(fi=>{if(r()<(2.5-W.do)*.02*(.5+fi.lb/30)){dead.push(fi);return false}return true});
+      if(dead.length){W.dead=(W.dead||[]).concat(dead.map(x=>({name:fishName0(x),lb:x.lb})));ev.push({t:'o2dead',n:dead.length})}}
+    if(h===9){if(W.dead&&W.dead.length){const big=W.dead.reduce((a,b)=>b.lb>a.lb?b:a);this.incident(`${W.dead.length} carp died overnight from lack of oxygen, including ${big.name} (${fmtLb(big.lb)}).`,'oxygen');s.rep=Math.max(0,s.rep-Math.min(8,W.dead.length*.8));W.dead=[]}
+      if(W.do>6)W.alert=0}
+  },
+  otterNight(ev,r){
+    const s=this.s,O=s.otter,gaps=s.fence.map((v,i)=>v<FENCE_GAP?i:-1).filter(i=>i>=0),winter=this.date().si===3;
+    if(!gaps.length){if(O.state!=='none'&&++O.quiet>=3){O.state='none';this.incident('No sign of the otter for a few nights. The fence repairs worked.','otter')}return}
+    O.quiet=0;
+    if(O.state==='none'){if(r()<(winter?.3:.15)){O.state='signs';O.seg=gaps[r()*gaps.length|0];this.incident(`Otter prints found by the gap in the fence at ${this.segName(O.seg)}. Repair it before it comes back.`,'otter');ev.push({t:'otterSigns'})}return}
+    if(O.state==='signs'){if(r()<.6){O.state='visiting';this.incident('An otter is getting into the lake at night through a gap in the fence.','otter');ev.push({t:'otterIn'})}return}
+    if(r()<.1){O.state='none';return}
+    if(r()<.18){const pool=s.fish.filter(f=>f.lb>=6);if(!pool.length)return;let tot=0;const ws=pool.map(f=>{const x=Math.max(.2,1-Math.abs(f.lb-18)/18);tot+=x;return x});let q=r()*tot,i=0;while(q>ws[i]&&i<ws.length-1){q-=ws[i];i++}
+      const f=pool[i];s.fish=s.fish.filter(x=>x!==f);s.rep=Math.max(0,s.rep-(f.name?3:1.5));this.incident(`${fishName0(f)} (${fmtLb(f.lb)}) was found dead on the bank, killed by an otter.`,'otter');ev.push({t:'otterKill',f})}
+  },
+  poachRisk(){const s=this.s,named=s.fish.filter(f=>f.name).length,rec=s.records.big?s.records.big.lb:0;let k=(.004+.003*named+(rec>25?.006:0));
+    if(s.sec.gate)k*=SEC.gate.mult;if(s.sec.cctv)k*=SEC.cctv.mult;if(s.sec.bailiff)k*=.4;if(s.anglers.some(a=>a.type!=='day'))k*=.7;if(this.date().si===3)k*=.6;return k},
+  poachCheck(ev,r){
+    const s=this.s,k=this.poachRisk();
+    if(s.raid)return;
+    if(s.day-s.poachWarn>6&&r()<k*1.5){s.poachWarn=s.day;this.incident('Someone reported a car with its lights off in the car park tonight. Keep an eye on the bank.','poach');ev.push({t:'tip'})}
+    if(r()<k*(s.day-s.poachWarn<=6?2:1)){
+      if(s.sec.bailiff&&r()<.5){s.rep=Math.min(100,s.rep+2);this.incident('Your bailiff caught poachers on the bank overnight and chased them off. Nothing was taken.','poach');ev.push({t:'poachCaught'});return}
+      const spots=this.map.filter(t=>t.bank&&!this.swimAt(t.x,t.y)&&!s.swims.some(w=>Math.abs(w.x-t.x)+Math.abs(w.y-t.y)<3)),sp=(spots.length?spots:this.map.filter(t=>t.bank))[r()*spots.length|0]||this.map.find(t=>t.bank);
+      const now=s.day*24+Math.round(s.min/60);s.raid={x:sp.x,y:sp.y,start:now,until:now+4};ev.push({t:'raidStart',raid:s.raid});
+    }
+  },
+  chase(){const s=this.s;if(!s.raid)return false;s.raid=null;s.rep=Math.min(100,s.rep+1);this.incident('You spotted poachers on the bank and chased them off before they took anything.','poach');return true},
+  raidEnd(ev,r){
+      const s=this.s;s.raid=null;
+      const pool=s.fish.slice().sort((a,b)=>b.lb-a.lb).slice(0,8),n=1+(r()<.4?1:0),taken=[];
+      for(let i=0;i<n&&pool.length;i++){const j=Math.min(pool.length-1,Math.floor(r()*r()*pool.length));taken.push(pool.splice(j,1)[0])}
+      s.fish=s.fish.filter(f=>!taken.includes(f));s.rep=Math.max(0,s.rep-2*taken.length);
+      this.incident(`Poachers struck overnight. Missing: ${taken.map(f=>`${fishName0(f)} (${fmtLb(f.lb)})`).join(' and ')}.`,'poach');ev.push({t:'poached',taken});
+  },
+  buyAer(){const s=this.s;if(s.aer.n>=AER.max)return{ok:false,why:`You can fit ${AER.max} aerators in this lake`};if(s.money<AER.cost)return{ok:false,why:'Not enough money'};this.pay(-AER.cost,'equipment');s.aer.n++;return{ok:true}},
+  buySec(k){const s=this.s,it=SEC[k];if(s.sec[k])return{ok:false,why:'Already fitted'};if(s.money<it.cost)return{ok:false,why:'Not enough money'};this.pay(-it.cost,'equipment');s.sec[k]=true;return{ok:true}},
+  repairCost(i){return Math.ceil((100-this.s.fence[i])*1.2)},
+  repair(i){const s=this.s,c=this.repairCost(i);if(c<=0)return{ok:false,why:'Already in good shape'};if(s.money<c)return{ok:false,why:'Not enough money'};this.pay(-c,'repairs');s.fence[i]=100;return{ok:true,c}},
+  isPeak(day){const d=this.date(day);return d.si===1||d.wk},
+  priceOn(type,day){return Math.round(this.s.prices[type]*(this.isPeak(day)?1+this.s.peakPct/100:1))},
+  fair(type,day){const s=this.s,big=s.fish.reduce((m,f)=>Math.max(m,f.lb),0);return BASE_PRICE[type]*(.7+s.rep/150)*(1+Math.max(0,big-20)/40)*(this.isPeak(day)?1.25:1)},
+  priceFactor(type,day){return Math.max(.04,Math.min(1.6,Math.pow(this.fair(type,day)/Math.max(1,this.priceOn(type,day)),1.8)))},
+  baseDemand(day){const d=this.date(day);return SEASON_DEMAND[d.si]*(.55+this.s.rep/100)*(d.wk?1.4:.85)},
+  pickType(r,day){const si=this.date(day).si,q=r();return si===3?(q<.7?'day':'h24'):si===1?(q<.3?'day':q<.65?'h24':'h48'):(q<.45?'day':q<.8?'h24':'h48')},
+  covers(startDay,type,day){return day>=startDay&&day<startDay+NIGHTS[type]},
+  taken(peg,day,type='day',ignore){const s=this.s;for(let k=0;k<NIGHTS[type];k++){const D=day+k;if(s.bookings.some(b=>b.peg===peg&&this.covers(b.day,b.type,D)))return true;if(s.requests.some(q=>q.id!==ignore&&q.peg===peg&&this.covers(q.day,q.type,D)))return true;if(s.anglers.some(a=>a.peg===peg&&this.covers(Math.floor(a.arrive/24),a.type,D)))return true}return false},
+  newAngler(r){return{name:`${ANG_FIRST[r()*ANG_FIRST.length|0]} ${String.fromCharCode(65+(r()*26|0))}.`,skill:+(.5+r()).toFixed(2),col:r()*360|0}},
+  hourly(ev){
+    const s=this.s,h=Math.round(s.min/60)%24,now=s.day*24+h,w=this.weather(),d=this.date();
+    s.anglers=s.anglers.filter(a=>{if(now<a.leave)return true;this.depart(a,ev,d);return false});
+    const r=rng(s.seed+now*7919);
+    if(h===12)s.bookings=s.bookings.filter(b=>{if(b.day>s.day&&r()<.02){ev.push({t:'cancel',b});this.yearStats().cancels++;this.msg(`${b.name} cancelled peg ${b.peg} on ${DOW[b.day%7]}, ${this.date(b.day).season} ${this.date(b.day).sd}.`,'cancel');return false}return true});
+    s.requests=s.requests.filter(q=>{if(now<q.expires&&q.day>s.day)return true;
+      const bad=r()<.7;this.msg(`${q.name}'s booking request wasn't answered in time and was cancelled.${bad?' They left a bad review.':''}`,'expired');
+      if(bad){const pick=a=>a[r()*a.length|0];s.reviews.unshift({name:q.name,stars:r()<.6?1:2,text:pick(['Asked to book and never heard back. Went elsewhere.','Sent a booking request days ago. No reply. Poor.','Couldn\'t get an answer about a swim. Won\'t bother again.','Nobody replied to my booking. Shocking service.']),day:s.day,peg:q.peg,missed:true});if(s.reviews.length>30)s.reviews.pop()}
+      s.rep=Math.max(0,s.rep-(bad?1.2:.2));this.yearStats().missed=(this.yearStats().missed||0)+1;ev.push({t:'expired',q,bad});return false});
+    if(h>=8&&h<=20)for(let D=s.day+1;D<=s.day+10;D++)for(const sw of s.swims){
+      const type=this.pickType(r,D);if(this.taken(sw.peg,D,type))continue;
+      if(r()<this.baseDemand(D)*this.priceFactor(type,D)*.12/13){const q={id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:D,type,fee:this.priceOn(type,D),hour:8+(r()*4|0),value:this.fair(type,D)/Math.max(1,this.priceOn(type,D)),expires:Math.min(now+36,D*24)};
+        if(s.autoAccept){s.bookings.push(q);delete q.expires;ev.push({t:'booked',b:q})}else{s.requests.push(q);ev.push({t:'request',q})}}
+    }
+    for(const b of s.bookings.filter(b=>b.day===s.day&&b.hour===h)){
+      if(this.anglerAt(b.peg)){if(h<16){b.hour++;continue}}
+      s.bookings=s.bookings.filter(x=>x!==b);
+      if(this.anglerAt(b.peg)||r()<(w.type==='Rain'||w.snowing?.15:.05)){ev.push({t:'noshow',b});this.yearStats().noshows++;this.msg(`${b.name} didn't turn up for peg ${b.peg}.`,'noshow');continue}
+      this.arrive(b,now,ev);
+    }
+    if(h>=7&&h<=11)for(const sw of s.swims){
+      if(this.anglerAt(sw.peg)||s.bookings.some(b=>b.peg===sw.peg&&b.day===s.day))continue;
+      const type=r()<.7?'day':'h24';if(type==='h24'&&this.taken(sw.peg,s.day+1))continue;
+      if(r()<this.baseDemand(s.day)*this.priceFactor(type,s.day)*.06*(w.type==='Rain'||w.snowing?.4:1))this.arrive({id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:s.day,type,fee:this.priceOn(type,s.day),value:this.fair(type,s.day)/Math.max(1,this.priceOn(type,s.day)),walkin:true},now,ev);
+    }
+    this.oxygen(h,w,ev);if(s.raid&&now>=s.raid.until)this.raidEnd(ev,r);if(h===1)this.poachCheck(ev,r);if(h===2)this.otterNight(ev,r);
+    const c=this.cond(),r2=rng(s.seed+now*104729+3),wb=w.snowing?.7:WX_BITE[w.type]??1,dens=Math.sqrt(s.fish.length/40);
+    for(const a of s.anglers){const p=.075*Math.max(c.tf,.15)*todBite(h)*wb*dens*a.skill*FEED[s.feed].bite*(s.water.do<4?.3:1);if(r2()<p)this.hook(a,r2,ev)}
+  },
+  arrive(b,now,ev){
+    const s=this.s,a={id:b.id,name:b.name,peg:b.peg,type:b.type,skill:b.skill,col:b.col,fee:b.fee,value:b.value,arrive:now,leave:b.type==='day'?s.day*24+18:(s.day+NIGHTS[b.type])*24+9,catches:[]};
+    s.anglers.push(a);this.pay(b.fee,'tickets');const ys=this.yearStats();ys.sessions++;ys.income+=b.fee;ev.push({t:'arrive',a,fee:b.fee});
+  },
+  hook(a,r,ev){
+    const s=this.s,pool=s.fish;if(!pool.length)return;
+    let tot=0;const ws=pool.map(f=>{const x=(1-(f.wary||0))*(1.25-Math.min(1,f.lb/35))*Math.max(.2,f.health);tot+=x;return x});
+    let q=r()*tot,i=0;while(q>ws[i]&&i<ws.length-1){q-=ws[i];i++}
+    const f=pool[i],lb=+Math.max(.2,f.lb+(r()-.5)*.25).toFixed(3);
+    f.caps=f.caps||[];f.caps.push({day:s.day,lb,angler:a.name,peg:a.peg});if(f.caps.length>30)f.caps.shift();
+    f.wary=Math.min(.85,(f.wary||0)+.18);f.health=Math.max(0,f.health-.015);a.catches.push({fid:f.id,lb});
+    const R=s.records,rec={fid:f.id,name:f.name,var:f.var,lb,angler:a.name,day:s.day,peg:a.peg,n:f.caps.length};
+    const isRec=!R.big||lb>R.big.lb,isVar=!R.vars[f.var]||lb>R.vars[f.var].lb,first=!R.log.length;
+    if(isRec){R.big=rec;s.rep=Math.min(100,s.rep+3)}if(isVar)R.vars[f.var]=rec;
+    R.top.push(rec);R.top.sort((x,y)=>y.lb-x.lb);if(R.top.length>10)R.top.length=10;
+    R.log.unshift(rec);if(R.log.length>40)R.log.pop();this.yearStats().catches++;
+    ev.push({t:'catch',a,f,rec,isRec,first});
+  },
+  depart(a,ev,d){
+    const s=this.s,n=a.catches.length,big=n?Math.max(...a.catches.map(c=>c.lb)):0;
+    const v=a.value??1,pv=v<.8?-.18:v<.95?-.07:v>1.25?.08:0;
+    const sc=(n?.62+.08*Math.min(3,n)+(big>=20?.12:0):(d.si===3?.45:.36))+pv;
+    s.rep=Math.max(0,Math.min(100,s.rep+(sc-.42-s.rep/250)*1.5));if(!n)this.yearStats().blanks++;
+    const bf=n?a.catches.reduce((m,c)=>c.lb>m.lb?c:m):null,bfish=n&&s.fish.find(f=>f.id===bf.fid);
+    const st=Math.max(1,Math.min(5,Math.round(1+(sc-.2)*5.5))),r=rng(s.seed+a.id*31),pick=arr=>arr[r()*arr.length|0];
+    let t1=n?(big>=20&&bfish&&bfish.name?pick([`Had ${bfish.name} at ${fmtLb(big)}! What a fish.`,`Banked ${bfish.name}, ${fmtLb(big)}. Buzzing.`]):n>=3?pick([`${n} fish, best ${fmtLb(big)}. Brilliant session.`,`Kept the alarms going. ${n} fish.`]):pick([`${n===1?'One':'Two'} fish, best ${fmtLb(big)}. Lovely few days.`,`Banked a ${fmtLb(big)}. Happy with that.`])):
+      d.si===3?pick(['Blanked, but it is winter. Nice quiet spot.','Tough going in the cold.']):pick(['Blanked. The fish just were not having it.','Not a bleep all session.','Nothing for me this time.']);
+    const t2=v<.8?pick(['Bit pricey for what it is.','Tickets are steep.']):v>1.25?pick(['Great value ticket.','Cheap for the quality.']):'';
+    s.reviews.unshift({name:a.name,stars:st,text:(t1+' '+t2).trim(),day:s.day,peg:a.peg});if(s.reviews.length>30)s.reviews.pop();
+    ev.push({t:'leave',a,n,big});
+  },
+  totals(){let w=0,max=0;for(const t of this.map)if(t.t==='water'){w++;max=Math.max(max,t.depth)}return{w,max}}
+};
+function save(){try{localStorage.setItem(KEY,JSON.stringify(Sim.s))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.swims)){if(d.v===1){d.v=2;Sim.initStock(d)}if(d.v===2&&Array.isArray(d.fish)){const cv=x=>Math.floor(x/365)*YEAR+Math.round((x%365)/YS);d.day=cv(d.day);for(const f of d.fish){f.stocked=cv(f.stocked);f.hist=f.hist.map(([x,w])=>[cv(x),w])}d.v=3}if(d.v===3){d.v=4;Sim.initAnglers(d)}if(d.v===4){d.v=5;Sim.initBiz(d)}if(d.v===5){d.v=6;Sim.initBiz(d);Sim.initLake(d)}if(d.v===6&&Array.isArray(d.fish)&&d.records&&d.prices){Sim.initBiz(d);Sim.initLake(d);return d}}}catch(e){}return Sim.fresh()}
+
+/* ================= VIEW: isometric renderer ================= */
+const cv=$('map'),ctx=cv.getContext('2d');
+let W=0,H=0,dpr=1,z=1,cam={x:0,y:0},mode='look',sel=null;
+const iso=(x,y)=>[(x-y)*TW/2,(x+y)*TH/2];
+const rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+const mix=(a,b,k)=>[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k];
+function dia(cx,cy,w=TW,h=TH){ctx.beginPath();ctx.moveTo(cx,cy-h/2);ctx.lineTo(cx+w/2,cy);ctx.lineTo(cx,cy+h/2);ctx.lineTo(cx-w/2,cy);ctx.closePath()}
+function poly(p,f){ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)ctx.lineTo(p[i][0],p[i][1]);ctx.closePath();ctx.fillStyle=f;ctx.fill()}
+function circ(x,y,r,f){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=f;ctx.fill()}
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr}
+function centre(){const [x,y]=iso(13.5,12.5);cam={x,y:y-10};z=Math.max(.45,Math.min(1.6,Math.min(W/(N*TW*.62),(H-150)/(N*TH*.62))))}
+function clampCam(){cam.x=Math.max(-N*TW/2,Math.min(N*TW/2,cam.x));cam.y=Math.max(0,Math.min(N*TH,cam.y))}
+function setZoom(nz){z=Math.max(.4,Math.min(2.6,nz))}
+
+function drawTile(t,time){
+  const [wx,wy]=iso(t.x,t.y);
+  if(t.t==='water'){
+    const k=Math.min(1,t.depth/9.5);
+    dia(wx,wy+2);ctx.fillStyle=rgb(mix([112,198,186],[20,82,112],k));ctx.fill();
+    if(t.sh>.55){const a=.5+.5*Math.sin(time*1.6+t.sh*12+t.x*.7),o=(t.sh-.55)*40-8,oy=t.sh*10-5;
+      ctx.strokeStyle=`rgba(255,255,255,${(.06+.22*a).toFixed(3)})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(wx-9+o,wy+2+oy);ctx.lineTo(wx+5+o,wy+2+oy);ctx.stroke()}
+    return;
+  }
+  let top=t.t==='gravel'?[188,178,154]:t.t==='path'?[198,166,114]:[104+t.sh*22,158+t.sh*20,76];
+  if(t.t==='grass'){if(Env.dry)top=mix(top,[150,138,78],Env.dry);if(Env.fresh)top=mix(top,[130,196,82],Env.fresh*.35)}
+  if(Env.frost)top=mix(top,[226,236,242],Env.frost*.7);
+  if(Env.snow)top=mix(top,[246,248,252],Math.min(1,Env.snow*1.3));
+  poly([[wx-TW/2,wy-EL],[wx,wy+TH/2-EL],[wx,wy+TH/2+2],[wx-TW/2,wy+2]],'#7d5b3a');
+  poly([[wx+TW/2,wy-EL],[wx,wy+TH/2-EL],[wx,wy+TH/2+2],[wx+TW/2,wy+2]],'#654729');
+  dia(wx,wy-EL);ctx.fillStyle=rgb(top);ctx.fill();
+  if(t.t==='grass'&&Env.litter&&t.sh>.45&&Env.snow<.4){ctx.globalAlpha=Env.litter;const lc=['#c8692a','#d9a03a','#a8461e'];for(let k=0;k<3;k++){ctx.fillStyle=lc[k];ctx.fillRect(wx-14+((t.sh*97+k*31)%28),wy-EL-5+((t.sh*53+k*17)%10),3,2)}ctx.globalAlpha=1}
+  if(t.t==='gravel'&&t.sh>.4){ctx.fillStyle='rgba(90,80,60,.35)';ctx.fillRect(wx-8+t.sh*10,wy-EL-2,2,2);ctx.fillRect(wx+6-t.sh*8,wy-EL+3,2,2)}
+  if(mode==='build'&&t.bank&&!Sim.swimAt(t.x,t.y)){const ok=Sim.canPlace(t.x,t.y).ok;dia(wx,wy-EL,TW-8,TH-4);ctx.fillStyle=ok?'rgba(139,224,122,.55)':'rgba(255,255,255,.18)';ctx.fill()}
+}
+const TREES={oak:['Oak','A big shade tree. Tree-felling arrives with the build menu.'],willow:['Weeping willow','Its trailing branches give carp cover along the bank.'],birch:['Silver birch','Light and airy. Good for wildlife.'],pine:['Scots pine','Evergreen, so it keeps its shelter all winter.'],bush:['Hawthorn','A thorny bush. Handy as a natural hedge.']};
+function treeShadow(wx,by,rx,ry){ctx.fillStyle='rgba(15,35,15,.3)';ctx.beginPath();ctx.ellipse(wx+5,by+2,rx,ry,0,0,7);ctx.fill()}
+const hx=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const TP={
+  oak:{g:['#2c6631','#3b8640','#5aa852'],a:['#8a4a1c','#b8682a','#d9933a'],shape:[[0,-24,13,0],[-6,-30,9,1],[5,-33,7,2]],bo:-14},
+  birch:{g:['#7fb247','#94c556','#8bbd4f','#a6d062','#9cc95b','#76a83f'],a:['#c99a22','#e0b53a','#d6a82e','#f0cc55','#e8c048','#b98a1e'],shape:[[0,-36,8,0],[-7,-31,6.5,1],[7,-30,6,2],[-4,-41,6,3],[5,-40,5.5,4],[0,-27,5,5]],bo:-22},
+  willow:{g:['#6a9437','#82aa44','#9cc154'],a:['#a99a3a','#c4b450','#d6c862'],shape:[[0,-30,15,0],[-7,-34,10,1],[7,-35,9,2]],bo:-20,fg:['#7ea641','#a8ca5c'],fa:['#bfae4a','#d9ca6a']},
+  bush:{g:['#3a7537','#3f7d3a','#4f9244','#64a852'],a:['#7a3a22','#8f4a26','#a35a2c','#b86a34'],shape:[[-6,-6,8,0],[6,-6,7.5,1],[0,-12,8.5,2],[2,-15,4.5,3]],bo:-2}};
+for(const k in TP){TP[k].g=TP[k].g.map(hx);TP[k].a=TP[k].a.map(hx);if(TP[k].fg){TP[k].fg=TP[k].fg.map(hx);TP[k].fa=TP[k].fa.map(hx)}}
+function leafState(doy,sh){
+  const d=doy-sh*14;let amt,turn=0,fresh=0;
+  if(d<75||d>=348)amt=0;
+  else if(d<115){amt=(d-75)/40;fresh=1}
+  else if(d<250){amt=1;fresh=Math.max(0,1-(d-115)/25)}
+  else if(d<318){amt=1;turn=(d-250)/68}
+  else{amt=Math.max(0,1-(d-318)/30);turn=1}
+  return{amt,turn,fresh};
+}
+function leafCirc(x,y,r,g,a,L){
+  if(L.amt<=0)return;const rr=r*(.4+.6*L.amt);
+  ctx.globalAlpha=.5+.5*L.amt;circ(x,y,rr,rgb(mix(mix(g,[156,214,96],L.fresh*.35),a,L.turn)));ctx.globalAlpha=1;
+  if(Env.snow>.25){ctx.fillStyle=`rgba(248,250,253,${Math.min(.95,Env.snow)})`;ctx.beginPath();ctx.ellipse(x,y-rr*.5,rr*.75,rr*.38,0,Math.PI,0);ctx.fill()}
+}
+function treeShadow(wx,by,rx,ry){ctx.fillStyle='rgba(15,35,15,.3)';ctx.beginPath();ctx.ellipse(wx+5,by+2,rx,ry,0,0,7);ctx.fill()}
+function branches(wx,by,s,P,L,col){
+  if(L.amt>=1)return;ctx.strokeStyle=col;ctx.lineWidth=1.6;ctx.lineCap='round';ctx.globalAlpha=1-L.amt*.6;
+  for(const [dx,dy,r] of P.shape){ctx.beginPath();ctx.moveTo(wx,by+P.bo*s);ctx.quadraticCurveTo(wx+dx*s*.3,by+(dy+r*.2)*s,wx+dx*s+(dx>=0?r*.5:-r*.5)*s,by+(dy-r*.5)*s);ctx.stroke()}
+  if(Env.snow>.25&&L.amt<.3){ctx.strokeStyle=`rgba(248,250,253,${Env.snow*.8})`;ctx.lineWidth=1;for(const [dx,dy,r] of P.shape){ctx.beginPath();ctx.moveTo(wx+dx*s*.6,by+(dy-r*.3)*s);ctx.lineTo(wx+dx*s+(dx>=0?r*.5:-r*.5)*s,by+(dy-r*.5)*s-1);ctx.stroke()}}
+  ctx.globalAlpha=1;
+}
+function tree(wx,wy,sh,type){
+  const by=wy-EL,s=1+sh*.35,P=TP[type]||TP.oak,L=leafState(Env.doy,sh);
+  if(type==='pine'){
+    treeShadow(wx,by,12*s,6*s);
+    ctx.fillStyle='#5a3d24';ctx.fillRect(wx-2,by-12*s,4,13*s);
+    for(let i=0;i<4;i++){const y=by-8*s-i*8.5*s,hw=(15-3.2*i)*s,h=15*s;
+      poly([[wx-hw,y],[wx+hw,y],[wx,y-h]],i%2?'#24583a':'#1d4a30');poly([[wx,y],[wx+hw,y],[wx,y-h]],'rgba(80,150,90,.25)');
+      if(Env.snow>.2)poly([[wx-hw*.55,y-h*.45],[wx+hw*.55,y-h*.45],[wx,y-h]],`rgba(248,250,253,${Math.min(.95,Env.snow)})`)}
+    return;
+  }
+  const sz=.6+.4*L.amt;
+  if(type==='willow'){
+    treeShadow(wx,by,21*s*sz,8*s*sz);
+    ctx.fillStyle='#5e4630';ctx.fillRect(wx-3,by-22*s,6,23*s);
+    branches(wx,by,s,P,L,'#5e4630');
+    P.shape.forEach(([dx,dy,r,i])=>leafCirc(wx+dx*s,by+dy*s,r*s,P.g[i],P.a[i],L));
+    if(L.amt>.08){ctx.lineWidth=1.7;ctx.lineCap='round';ctx.globalAlpha=.4+.6*L.amt;
+      for(let i=-7;i<=7;i++){const x=wx+i*2.5*s,y0=by-30*s-(7-Math.abs(i))*1.2*s,y1=y0+(by-5*s-Math.abs(i)*1.3*s-y0)*L.amt;
+        ctx.strokeStyle=rgb(mix(i%2?P.fg[0]:P.fg[1],i%2?P.fa[0]:P.fa[1],L.turn));ctx.beginPath();ctx.moveTo(x,y0);ctx.quadraticCurveTo(x+i*.9,(y0+y1)/2,x+i*.6,y1);ctx.stroke()}
+      ctx.globalAlpha=1}
+  }else if(type==='birch'){
+    treeShadow(wx,by,13*s*sz,6*s*sz);
+    ctx.fillStyle='#ebe8de';ctx.fillRect(wx-2,by-30*s,4,31*s);
+    ctx.fillStyle='#2b2a26';for(let k=0;k<5;k++)ctx.fillRect(wx-2+(k%2)*2,by-(6+k*5.5)*s,2,1.6);
+    branches(wx,by,s,P,L,'#8a8478');
+    P.shape.forEach(([dx,dy,r,i])=>leafCirc(wx+dx*s,by+dy*s,r*s,P.g[i],P.a[i],L));
+  }else if(type==='bush'){
+    treeShadow(wx,by,13*sz,5*sz);
+    branches(wx,by,1,P,L,'#5a3d24');
+    P.shape.forEach(([dx,dy,r,i])=>leafCirc(wx+dx,by+dy,r,P.g[i],P.a[i],L));
+    if(Env.doy>=230||Env.doy<45){ctx.fillStyle='#b8322a';for(const [dx,dy] of [[-7,-9],[4,-12],[8,-6],[-2,-4],[1,-16]])ctx.fillRect(wx+dx,by+dy,2,2)}
+  }else{
+    treeShadow(wx,by,17*s*sz,7*s*sz);
+    ctx.fillStyle='#6b4a2e';ctx.fillRect(wx-2.5,by-16,5,17);
+    branches(wx,by,s,P,L,'#6b4a2e');
+    P.shape.forEach(([dx,dy,r,i])=>leafCirc(wx+dx*s,by+dy*s,r*s,P.g[i],P.a[i],L));
+  }
+}
+function hut(wx,wy){
+  const by=wy-EL,w=24,d=12,h=22,ap=[wx,by-h-16];
+  ctx.fillStyle='rgba(15,35,15,.3)';ctx.beginPath();ctx.ellipse(wx+6,by+4,30,11,0,0,7);ctx.fill();
+  poly([[wx-w,by],[wx,by+d],[wx,by+d-h],[wx-w,by-h]],'#8c5c3b');
+  poly([[wx+w,by],[wx,by+d],[wx,by+d-h],[wx+w,by-h]],'#a9734b');
+  poly([[wx+8,by+d-4],[wx+15,by+d-7.5],[wx+15,by+d-21],[wx+8,by+d-18]],'#4a2e1a');
+  poly([[wx-w-3,by-h],[wx,by+d-h+2],ap],'#b8432c');
+  poly([[wx+w+3,by-h],[wx,by+d-h+2],ap],'#93321f');
+  if(Env.snow>.1){const a=Math.min(1,Env.snow*1.4);poly([[wx-w-3,by-h],[wx,by+d-h+2],ap],`rgba(246,248,252,${a})`);poly([[wx+w+3,by-h],[wx,by+d-h+2],ap],`rgba(226,232,240,${a})`)}
+}
+const dirCache={};
+function waterDir(x,y){const k=x+','+y;if(dirCache[k])return dirCache[k];let dx=0,dy=0;for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++){if(Sim.tile(x+a,y+b)?.t==='water'){const d=Math.hypot(a,b)||1;dx+=a/d;dy+=b/d}}const l=Math.hypot(dx,dy)||1;const tv=[dx/l,dy/l],[sx,sy]=iso(tv[0],tv[1]),sl=Math.hypot(sx,sy)||1;return dirCache[k]={t:tv,s:[sx/sl,sy/sl]}}
+let glows=[];
+const isoE=(x,y,lift=EL)=>{const [a,b]=iso(x,y);return [a,b-lift]};
+function swimGeo(sw){const {t:[dx,dy]}=waterDir(sw.x,sw.y),px=-dy,py=dx,cx=sw.x+dx*.32,cy=sw.y+dy*.32;return{dx,dy,px,py,cx,cy,at:(u,v)=>[cx+dx*u+px*v,cy+dy*u+py*v]}}
+function drawBivvy(sw,a){
+  const G=swimGeo(sw),[tx,ty]=G.at(-.85,.18),[bx,bb]=isoE(tx,ty),h=Sim.s.min/60,night=h<6||h>=21;
+  ctx.fillStyle='rgba(15,35,15,.3)';ctx.beginPath();ctx.ellipse(bx+2,bb+1,15,5.5,0,0,7);ctx.fill();
+  ctx.fillStyle=night?'#7a7744':'#5f7040';ctx.beginPath();ctx.ellipse(bx,bb,14,12,0,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.12)';ctx.beginPath();ctx.ellipse(bx-4,bb-3,7,8,0,Math.PI,0);ctx.closePath();ctx.fill();
+  const [fx,fy]=iso(G.dx,G.dy),fl=Math.hypot(fx,fy)||1;
+  ctx.fillStyle=night?'#ffd27a':'#2f3a22';ctx.beginPath();ctx.ellipse(bx+fx/fl*4,bb,5,7.5,0,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.3)';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(bx,bb,14,12,0,Math.PI,0);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(bx-8,bb-9.5);ctx.quadraticCurveTo(bx,bb-15,bx+8,bb-9.5);ctx.stroke();
+  if(Env.snow>.25){ctx.fillStyle=`rgba(248,250,253,${Math.min(.9,Env.snow)})`;ctx.beginPath();ctx.ellipse(bx,bb-8,10,4.5,0,Math.PI,0);ctx.fill()}
+  if(night){const m=ctx.getTransform();glows.push([(m.a*bx+m.c*bb+m.e)/dpr,(m.b*bx+m.d*bb+m.f)/dpr])}
+}
+function drawSwim(sw){
+  const G=swimGeo(sw),L=.4,Wd=.3,a=Sim.anglerAt(sw.peg),h=Sim.s.min/60,night=h<6||h>=21;
+  const C=[G.at(-L,-Wd),G.at(L,-Wd),G.at(L,Wd),G.at(-L,Wd)].map(([x,y])=>isoE(x,y,EL+1));
+  // legs on the water end
+  ctx.strokeStyle='#4a3220';ctx.lineWidth=2.2;for(const k of [1,2]){ctx.beginPath();ctx.moveTo(C[k][0],C[k][1]);ctx.lineTo(C[k][0],C[k][1]+EL+4);ctx.stroke()}
+  poly(C.map(([x,y])=>[x,y+3]),'#5c3c22');
+  poly(C,'#b78550');
+  ctx.strokeStyle='rgba(80,48,20,.55)';ctx.lineWidth=1;
+  for(let u=-L+.12;u<L;u+=.12){const [a1,b1]=isoE(...G.at(u,-Wd),EL+1),[a2,b2]=isoE(...G.at(u,Wd),EL+1);ctx.beginPath();ctx.moveTo(a1,b1);ctx.lineTo(a2,b2);ctx.stroke()}
+  ctx.strokeStyle='#6b4527';ctx.lineWidth=1.2;ctx.beginPath();C.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.stroke();
+  if(Env.snow>.25&&!a){poly(C,`rgba(246,248,252,${Math.min(.85,Env.snow)})`)}
+  if(a){
+    const [ux,uy]=(()=>{const [x,y]=iso(G.dx,G.dy),l=Math.hypot(x,y)||1;return[x/l,y/l]})();
+    ctx.lineWidth=1.3;
+    for(const v of [-.14,.14]){const [x0,y0]=isoE(...G.at(L*.75,v),EL+1);
+      ctx.strokeStyle='#cfcfcf';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x0,y0-4);ctx.stroke();
+      ctx.strokeStyle='#1f1f1f';ctx.beginPath();ctx.moveTo(x0-ux*6,y0-uy*6-2);ctx.lineTo(x0+ux*22,y0+uy*22-14);ctx.stroke();
+      ctx.fillStyle=v<0?'#e8432e':'#3aa0ff';ctx.fillRect(x0-1.2,y0-5.5,2.6,2.6)}
+    if(!(night&&a.type!=='day')){
+      const [cx,cy]=isoE(...G.at(-.12,.02),EL+1);
+      ctx.fillStyle='#2d2d2d';ctx.fillRect(cx-4,cy-6,8,6);ctx.fillStyle='#1d1d1d';ctx.fillRect(cx-4,cy-11,8,3);
+      ctx.fillStyle=`hsl(${a.col} 35% 34%)`;ctx.beginPath();ctx.ellipse(cx,cy-10,4,6,0,0,7);ctx.fill();
+      circ(cx,cy-18,3.2,'#e2b68e');
+      ctx.fillStyle=Env.doy>=300||Env.doy<75?'#c33b2b':`hsl(${a.col} 30% 22%)`;ctx.beginPath();ctx.ellipse(cx,cy-19.5,3.4,2,0,Math.PI,0);ctx.fill();
+    }
+  }
+  const [qx,qy]=isoE(...G.at(-L*.95,-Wd-.16));
+  ctx.fillStyle='rgba(15,35,15,.3)';ctx.beginPath();ctx.ellipse(qx+2,qy+1,4,1.8,0,0,7);ctx.fill();
+  ctx.fillStyle='#5b3d22';ctx.fillRect(qx-1.6,qy-17,3.2,17);
+  ctx.fillStyle='#f3ead2';ctx.strokeStyle='#3a2a1a';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(qx-7,qy-27,14,11,2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#1f3a2a';ctx.font='700 9px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(sw.peg,qx,qy-21);
+}
+function reeds(wx,wy,sh){ctx.strokeStyle='#4f8a3a';ctx.lineWidth=1.6;for(let i=0;i<4;i++){const ox=(i-1.5)*6+sh*4,oy=(i%2)*4-2;ctx.beginPath();ctx.moveTo(wx+ox,wy+2+oy);ctx.lineTo(wx+ox+1.5,wy-10+oy-sh*4);ctx.stroke()}}
+let aerPos=[];
+function pickAerPos(){const ws=Sim.map.filter(t=>t.t==='water').sort((a,b)=>b.depth-a.depth);aerPos=[];for(const t of ws){if(aerPos.every(p=>Math.hypot(p.x-t.x,p.y-t.y)>=4))aerPos.push(t);if(aerPos.length>=3)break}}
+function drawAerators(time){
+  const A=Sim.s.aer;for(let i=0;i<A.n&&i<aerPos.length;i++){const t=aerPos[i],[wx,wy0]=iso(t.x,t.y),wy=wy0+2;
+    if(A.on){for(let k=0;k<2;k++){const ph=((time*.8+k*.5+i*.3)%1),R=6+ph*16;ctx.strokeStyle=`rgba(235,248,255,${(.5*(1-ph)).toFixed(3)})`;ctx.lineWidth=1.2;ctx.beginPath();ctx.ellipse(wx,wy,R,R*.5,0,0,7);ctx.stroke()}
+      ctx.fillStyle='rgba(240,250,255,.85)';for(let k=0;k<14;k++){const a=k/14*Math.PI*2+time*.7,ph=((time*1.6+k*.13)%1),r=ph*10,hgt=Math.sin(ph*Math.PI)*14;ctx.beginPath();ctx.arc(wx+Math.cos(a)*r,wy+Math.sin(a)*r*.5-hgt,1.3,0,7);ctx.fill()}
+      ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(wx,wy-10,3,9,0,0,7);ctx.fill()}
+    ctx.fillStyle='#2b2f33';ctx.beginPath();ctx.ellipse(wx,wy+1,8,4,0,0,7);ctx.fill();ctx.fillStyle='#f28c28';ctx.beginPath();ctx.ellipse(wx,wy,7,3.4,0,0,7);ctx.fill();ctx.fillStyle='#ffd08a';ctx.beginPath();ctx.ellipse(wx-1.5,wy-.8,3,1.2,0,0,7);ctx.fill()}
+}
+const otterA={x:0,y:0,tx:0,ty:0,ang:0,on:false};
+function moveOtter(dt){const on=Sim.s.otter.state==='visiting'&&Env.night;otterA.on=on;if(!on||!waterTiles.length)return;
+  if(!otterA.init||Sim.tile(Math.round(otterA.x),Math.round(otterA.y))?.t!=='water'){const t=waterTiles[Math.random()*waterTiles.length|0];otterA.x=otterA.tx=t.x;otterA.y=otterA.ty=t.y;otterA.init=1}
+  const dx=otterA.tx-otterA.x,dy=otterA.ty-otterA.y,d=Math.hypot(dx,dy);if(d<.1){const pool=waterTiles.filter(t=>Math.abs(t.x-otterA.x)+Math.abs(t.y-otterA.y)<5);const t=pool[Math.random()*pool.length|0]||waterTiles[0];otterA.tx=t.x;otterA.ty=t.y}else{const m=Math.min(d,.9*dt);otterA.x+=dx/d*m;otterA.y+=dy/d*m;const [ax,ay]=iso(dx,dy);otterA.ang=Math.atan2(ay,ax)}}
+function drawOtter(time){if(!otterA.on)return;const [wx,wy0]=iso(otterA.x,otterA.y),wy=wy0+2;ctx.save();ctx.translate(wx,wy);ctx.rotate(otterA.ang);
+  ctx.strokeStyle='rgba(230,240,255,.55)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-16,-7);ctx.lineTo(4,0);ctx.lineTo(-16,7);ctx.stroke();
+  ctx.fillStyle='#4a3424';ctx.beginPath();ctx.ellipse(-4,0,8,2.6,0,0,7);ctx.fill();ctx.fillStyle='#5c4230';ctx.beginPath();ctx.ellipse(4,0,3.6,3,0,0,7);ctx.fill();ctx.restore()}
+function drawGasp(time){if(Sim.s.water.do>=4)return;ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;for(const f of shadows){const [wx,wy]=iso(f.x,f.y),ph=(time*1.3+f.ph)%1;ctx.beginPath();ctx.ellipse(wx+Math.cos(f.ang)*6,wy+2,2+ph*6,(2+ph*6)*.5,0,0,7);ctx.globalAlpha=1-ph;ctx.stroke();ctx.globalAlpha=1}}
+function fencePieces(){const out=[];for(let side=0;side<4;side++)for(let i=0;i<N;i++){let a,b;
+  if(side===0){a=[i-.5,-.5];b=[i+.5,-.5]}else if(side===1){a=[N-.5,i-.5];b=[N-.5,i+.5]}else if(side===2){a=[N-1-i+.5,N-.5];b=[N-1-i-.5,N-.5]}else{a=[-.5,N-1-i+.5];b=[-.5,N-1-i-.5]}
+  out.push({k:(a[0]+a[1]+b[0]+b[1])/2-(side===0||side===3?.6:-.6),f:'fence',a,b,seg:side*4+Math.min(3,Math.floor(i/7)),i})}return out}
+let fenceObjs=[];
+function drawFence(o){
+  const c=Sim.s.fence[o.seg],gap=c<FENCE_GAP,[x0,y0]=isoE(...o.a),[x1,y1]=isoE(...o.b),wear=1-c/100,lean=wear*3*((o.i%3)-1);
+  const col=rgb(mix([138,98,56],[120,114,104],wear));
+  const post=(x,y,h,l)=>{ctx.strokeStyle='#4e3826';ctx.lineWidth=2.6;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+l,y-h);ctx.stroke()};
+  if(gap&&o.i%7>1&&o.i%7<6){if(o.i%2)post(x0,y0,6,4);return}
+  post(x0,y0,14,lean);ctx.strokeStyle=col;ctx.lineWidth=1.8;
+  for(const hh of [5,11]){ctx.beginPath();ctx.moveTo(x0+lean*hh/14,y0-hh);ctx.lineTo(x1,y1-hh+(gap?6:0));ctx.stroke()}
+}
+function drawExtras(){const S=Sim.s;
+  if(S.sec.cctv){const [wx,wy]=isoE(0,N-6);ctx.fillStyle='#3a3f44';ctx.fillRect(wx-1.5,wy-34,3,34);ctx.fillStyle='#dfe3e6';ctx.fillRect(wx-1,wy-38,9,5);ctx.fillStyle='#2b2f33';ctx.fillRect(wx+7,wy-37,2,3);if(Env.night){ctx.fillStyle='#ff3b30';ctx.fillRect(wx+1,wy-37,2,2)}}
+  if(S.sec.gate){const [ax,ay]=isoE(4.5,N-4.3),[bx,by]=isoE(4.5,N-3.7);ctx.strokeStyle='#3a3f44';ctx.lineWidth=2.6;for(const [x,y] of [[ax,ay],[bx,by]]){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y-13);ctx.stroke()}ctx.lineWidth=2.4;ctx.strokeStyle='#d93a2b';ctx.beginPath();ctx.moveTo(ax,ay-9);ctx.lineTo(bx,by-9);ctx.stroke();ctx.setLineDash([3,3]);ctx.strokeStyle='#fff';ctx.beginPath();ctx.moveTo(ax,ay-9);ctx.lineTo(bx,by-9);ctx.stroke();ctx.setLineDash([])}
+}
+function poacherPos(){const R=Sim.s.raid;if(!R)return null;const {t:[dx,dy]}=waterDir(R.x,R.y);return{x:R.x+dx*.25,y:R.y+dy*.25,dx,dy}}
+function drawPoacher(time){const P=poacherPos();if(!P)return;const [wx,wy]=isoE(P.x,P.y),[ux,uy]=(()=>{const [a,b]=iso(P.dx,P.dy),l=Math.hypot(a,b)||1;return[a/l,b/l]})(),bob=Math.sin(time*6)*.8;
+  ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(wx+2,wy+1,7,3,0,0,7);ctx.fill();
+  ctx.strokeStyle='#888';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(wx+ux*3,wy-10);ctx.lineTo(wx+ux*20,wy+uy*20-4);ctx.stroke();
+  ctx.strokeStyle='rgba(200,200,200,.7)';ctx.beginPath();ctx.ellipse(wx+ux*22,wy+uy*22-3,5,2.5,0,0,7);ctx.stroke();
+  ctx.fillStyle='#15171a';ctx.fillRect(wx-3.5,wy-7,7,7);ctx.beginPath();ctx.ellipse(wx,wy-12+bob,4.5,6.5,0,0,7);ctx.fill();
+  ctx.fillStyle='#202428';ctx.beginPath();ctx.arc(wx,wy-20+bob,3.6,0,7);ctx.fill();ctx.fillStyle='#fff6b0';ctx.beginPath();ctx.arc(wx+ux*2.5,wy-21+bob,1.2,0,7);ctx.fill()}
+function poacherScreen(){const P=poacherPos();if(!P)return null;const [wx,wy]=isoE(P.x,P.y);return[(wx-cam.x)*z+W/2,(wy-20-cam.y)*z+H/2,P]}
+function drawPoacherFx(time){const q=poacherScreen();if(!q)return;const [sx,sy,P]=q,[a,b]=iso(P.dx,P.dy),l=Math.hypot(a,b)||1,ux=a/l,uy=b/l,R=Sim.s.raid;
+  ctx.globalCompositeOperation='lighter';const L=150*z,ang=Math.atan2(uy,ux),g=ctx.createRadialGradient(sx,sy,0,sx,sy,L);g.addColorStop(0,'rgba(255,245,180,.55)');g.addColorStop(1,'rgba(255,245,180,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(sx,sy);ctx.arc(sx,sy,L,ang-.32,ang+.32);ctx.closePath();ctx.fill();ctx.globalCompositeOperation='source-over';
+  const pr=(time*1.4)%1;ctx.strokeStyle=`rgba(255,90,74,${(1-pr).toFixed(3)})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy+8*z,(14+pr*22)*Math.max(.7,z),0,7);ctx.stroke();
+  const left=Math.max(0,Math.min(1,(R.until-(Sim.s.day*24+Sim.s.min/60))/(R.until-R.start)));
+  ctx.fillStyle='rgba(0,0,0,.55)';ctx.beginPath();ctx.roundRect(sx-22,sy-34*Math.max(.7,z),44,7,4);ctx.fill();ctx.fillStyle='#ff5a4a';ctx.beginPath();ctx.roundRect(sx-21,sy-34*Math.max(.7,z)+1,42*left,5,3);ctx.fill();
+  ctx.font='700 12px Inter,sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText('Tap to chase off',sx,sy-40*Math.max(.7,z))}
+let camGoal=null;
+let staticObjs=[];
+function buildObjs(){pickAerPos();fenceObjs=fencePieces();staticObjs=[];for(const t of Sim.map){if(t.tree)staticObjs.push({k:t.x+t.y,t,f:'tree'});if(t.hut)staticObjs.push({k:t.x+t.y,t,f:'hut'})}}
+function initShadows(){
+  waterTiles=Sim.map.filter(t=>t.t==='water');deepTiles=waterTiles.filter(t=>t.depth>6);
+  const r=rng(Sim.s.fish.length*17+3);
+  shadows=[...Sim.s.fish].sort((a,b)=>b.lb-a.lb).slice(0,14).map(f=>{const t=waterTiles[r()*waterTiles.length|0];return{x:t.x,y:t.y,tx:t.x,ty:t.y,lb:f.lb,sp:.35+r()*.4,ang:r()*6.28,ph:r()*6.28,v:0}});
+}
+function moveShadows(dt,tf){
+  for(const f of shadows){
+    f.vs=(f.vs||0)+((f.v||0)-(f.vs||0))*Math.min(1,dt*1.5);f.tp=(f.tp||f.ph)+dt*(2.2+f.vs*5);
+    const dx=f.tx-f.x,dy=f.ty-f.y,d=Math.hypot(dx,dy);
+    if(d<.08){const pool=(tf<.05&&deepTiles.length?deepTiles:waterTiles).filter(t=>Math.abs(t.x-f.x)+Math.abs(t.y-f.y)<6);const t=pool.length?pool[Math.random()*pool.length|0]:waterTiles[0];f.tx=t.x+(Math.random()-.5)*.6;f.ty=t.y+(Math.random()-.5)*.6;f.v=0}
+    else{const want=Math.atan2(dy,dx);let da=want-f.ang;da=Math.atan2(Math.sin(da),Math.cos(da));f.ang+=da*Math.min(1,dt*3);
+      f.v=f.sp*(.12+tf)*Math.max(.2,Math.cos(da));const m=Math.min(d,f.v*dt);f.x+=Math.cos(f.ang)*m;f.y+=Math.sin(f.ang)*m}
+  }
+}
+function drawShadows(time){
+  for(const f of shadows){
+    const [wx,wy]=iso(f.x,f.y),t=Sim.tile(Math.round(f.x),Math.round(f.y)),dep=t&&t.t==='water'?t.depth:3;
+    const L=(12+f.lb*.6)/36,w=L*.24,sway=Math.sin(f.tp||f.ph)*(.14+(f.vs||0)*.45);
+    ctx.save();ctx.translate(wx,wy+2);ctx.transform(TW/2,TH/2,-TW/2,TH/2,0,0);ctx.rotate(f.ang);
+    ctx.fillStyle=`rgba(34,30,18,${(.58-dep*.03).toFixed(3)})`;
+    ctx.beginPath();ctx.moveTo(L*.5,0);
+    ctx.bezierCurveTo(L*.47,w*.75,L*.25,w*1.05,L*.05,w);ctx.bezierCurveTo(-L*.15,w*.85,-L*.3,w*.35,-L*.37,w*.2);
+    ctx.lineTo(-L*.37,-w*.2);
+    ctx.bezierCurveTo(-L*.3,-w*.35,-L*.15,-w*.85,L*.05,-w);ctx.bezierCurveTo(L*.25,-w*1.05,L*.47,-w*.75,L*.5,0);ctx.fill();
+    for(const sd of [1,-1]){ctx.beginPath();ctx.ellipse(L*.26,sd*w*1.05,L*.08,w*.28,sd*.7,0,7);ctx.fill()}
+    ctx.translate(-L*.35,0);ctx.rotate(sway);
+    ctx.beginPath();ctx.moveTo(0,-w*.22);ctx.quadraticCurveTo(-L*.08,-w*.5,-L*.22,-w*1.15);ctx.lineTo(-L*.13,0);ctx.lineTo(-L*.22,w*1.15);ctx.quadraticCurveTo(-L*.08,w*.5,0,w*.22);ctx.fill();
+    ctx.restore();
+  }
+}
+let Env={doy:0,snow:0,frost:0,dry:0,fresh:0,litter:0};
+function makeEnv(){
+  const d=Sim.date(),w=Sim.weather(),snow=Sim.s.snow||0,y=d.doy;
+  const hh=Sim.s.min/60;
+  return{night:hh<5.5||hh>=21,doy:y,w,snow,frost:w.frost*(1-snow),
+    dry:y>=330||y<60?.32:y>=250?.16*Math.min(1,(y-250)/60):0,
+    fresh:y>=75&&y<130?1-Math.abs(y-105)/30:0,
+    litter:y>=280&&y<350?Math.min(1,(y-280)/25)*(y>335?(350-y)/15:1):0,
+    leafFall:y>=262&&y<340?Math.min(1,(y-262)/20,(340-y)/15):0};
+}
+const parts=[],ripples=[];
+function weatherFx(dt){
+  const w=Env.w,rain=w.wet&&!w.snowing?w.wet:0,snowF=w.snowing?w.wet:0,leaves=Env.leafFall*(.3+w.wind);
+  const want={rain:Math.round(rain*170),snow:Math.round(snowF*130),leaf:Math.round(leaves*26)},have={rain:0,snow:0,leaf:0};
+  for(const p of parts)have[p.k]++;
+  for(const k in want)for(let i=have[k];i<want[k];i++)parts.push({k,x:Math.random()*(W+200)-100,y:k==='rain'?Math.random()*H:-10-Math.random()*H*.6,ph:Math.random()*6.28,v:.6+Math.random()*.6,c:['#c8692a','#e0a83a','#a8461e','#d6b84a'][Math.random()*4|0]});
+  const wind=w.wind;
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];
+    if(p.k==='rain'){p.y+=900*p.v*dt;p.x-=wind*260*dt}
+    else if(p.k==='snow'){p.y+=45*p.v*dt;p.x+=(Math.sin(p.y*.03+p.ph)*20-wind*50)*dt}
+    else{p.y+=40*p.v*dt;p.x+=(30+wind*140+Math.sin(p.y*.04+p.ph)*40)*dt;p.ph+=dt*3}
+    if(have[p.k]>want[p.k]&&Math.random()<dt*1.5){parts.splice(i,1);have[p.k]--;continue}
+    if(p.y>H+10||p.x<-120||p.x>W+120){if(have[p.k]>want[p.k]){parts.splice(i,1);have[p.k]--}else{p.y=p.k==='rain'?-20:-10;p.x=Math.random()*(W+200)-100}}}
+  if(rain&&waterTiles.length)for(let n=Math.random()<rain*dt*40?1+(Math.random()*rain*3|0):0;n>0;n--){const t=waterTiles[Math.random()*waterTiles.length|0];ripples.push({x:t.x+(Math.random()-.5),y:t.y+(Math.random()-.5),a:0})}
+  for(let i=ripples.length-1;i>=0;i--){ripples[i].a+=dt;if(ripples[i].a>1)ripples.splice(i,1)}
+}
+function drawRipples(){ctx.lineWidth=1;for(const r of ripples){if(r.a<0)continue;const [wx,wy]=iso(r.x,r.y),R=2+r.a*9;ctx.strokeStyle=`rgba(230,242,255,${(.55*(1-r.a)).toFixed(3)})`;ctx.beginPath();ctx.ellipse(wx,wy+2,R,R*.5,0,0,7);ctx.stroke()}}
+function drawParts(){
+  ctx.lineCap='round';
+  for(const p of parts){
+    if(p.k==='rain'){ctx.strokeStyle='rgba(215,230,250,.7)';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+Env.w.wind*8,p.y-18*p.v);ctx.stroke()}
+    else if(p.k==='snow')circ(p.x,p.y,1.4+p.v*1.4,'rgba(255,255,255,.9)');
+    else{ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.ph);ctx.fillStyle=p.c;ctx.beginPath();ctx.ellipse(0,0,4,2,0,0,7);ctx.fill();ctx.restore()}
+  }
+}
+const pops=[];
+function addPop(sw,text,kind){if(pops.length>9)pops.shift();pops.push({x:sw.x,y:sw.y,text,kind,age:0});
+  if(kind==='fish'||kind==='rec'){const {t:[dx,dy]}=waterDir(sw.x,sw.y);for(let i=0;i<3;i++)ripples.push({x:sw.x+dx*1.6,y:sw.y+dy*1.6,a:-i*.25})}}
+function tickPops(dt){for(let i=pops.length-1;i>=0;i--){pops[i].age+=dt;if(pops[i].age>3.2)pops.splice(i,1)}}
+function drawPops(){
+  for(const p of pops){const [wx,wy]=iso(p.x,p.y),y=wy-EL-44-p.age*14,al=Math.min(1,(3.2-p.age)/.8);
+    if(p.kind==='happy'||p.kind==='sad'){
+      const by=wy-EL-30-p.age*6,bx=wx,pop=Math.min(1,p.age*6),sc=.6+.4*pop;ctx.globalAlpha=al;ctx.save();ctx.translate(bx,by);ctx.scale(sc,sc);
+      ctx.fillStyle='#fff';ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(-14,-30,28,24,9);ctx.moveTo(-4,-6.5);ctx.lineTo(-7,2);ctx.lineTo(3,-6.5);ctx.fill();ctx.beginPath();ctx.roundRect(-14,-30,28,24,9);ctx.stroke();
+      const happy=p.kind==='happy';circ(0,-18,8.5,happy?'#ffcc33':'#9cc3e6');ctx.fillStyle='#2b2216';
+      circ(-3,-20,1.3,'#2b2216');circ(3,-20,1.3,'#2b2216');ctx.strokeStyle='#2b2216';ctx.lineWidth=1.6;ctx.lineCap='round';ctx.beginPath();
+      if(happy)ctx.arc(0,-17.5,4,.15*Math.PI,.85*Math.PI);else ctx.arc(0,-12.5,3.6,1.18*Math.PI,1.82*Math.PI);ctx.stroke();
+      if(!happy){ctx.fillStyle='#4a90d9';ctx.beginPath();ctx.ellipse(4.5,-15.5,1.2,1.8,0,0,7);ctx.fill()}
+      ctx.restore();ctx.globalAlpha=1;continue}
+    ctx.globalAlpha=al;ctx.font='700 12px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    const w=ctx.measureText(p.text).width+14,bg=p.kind==='rec'?'#ff7b39':p.kind==='fish'?'#ffffff':p.kind==='cash'?'#1f6b3a':'rgba(20,30,25,.8)',fg=p.kind==='fish'||p.kind==='rec'?'#17261d':'#fff';
+    ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(wx-w/2,y-10,w,20,10);ctx.fill();ctx.fillStyle=fg;ctx.fillText(p.text,wx,y+.5);ctx.globalAlpha=1}
+}
+function light(h){
+  const night=h<5||h>21?.5:h<7?.5*(7-h)/2:h>19?.5*(h-19)/2:0;
+  const warm=.16*Math.max(0,1-Math.abs(h-6.5)/1.3)+.16*Math.max(0,1-Math.abs(h-19.5)/1.3);
+  return{night,warm};
+}
+function draw(time){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle=Env.snow>.3?'#b9c4c8':'#3f6d33';ctx.fillRect(0,0,W,H);
+  ctx.setTransform(z*dpr,0,0,z*dpr,(W/2-cam.x*z)*dpr,(H/2-cam.y*z)*dpr);
+  glows=[];
+  for(const t of waterTiles)drawTile(t,time);
+  drawShadows(time);drawRipples();
+  for(const t of waterTiles)if(t.reed){const [wx,wy]=iso(t.x,t.y);reeds(wx,wy,t.sh)}
+  for(let s=0;s<2*N-1;s++){
+    const x0=Math.max(0,s-N+1),x1=Math.min(N-1,s);
+    for(let x=x0;x<=x1;x++){const t=Sim.map[(s-x)*N+x];if(t.t!=='water')drawTile(t,time)}
+  }
+  drawAerators(time);drawOtter(time);drawGasp(time);
+  const objs=staticObjs.concat(fenceObjs);
+  for(const sw of Sim.s.swims){const G=swimGeo(sw),a=Sim.anglerAt(sw.peg);objs.push({k:sw.x+sw.y+(G.dx+G.dy)*.32,sw,f:'swim'});if(a&&a.type!=='day'){const [tx,ty]=G.at(-.85,.18);objs.push({k:tx+ty,sw,a,f:'bivvy'})}}
+  objs.sort((p,q)=>p.k-q.k);
+  for(const o of objs){if(o.f==='tree'){const [wx,wy]=iso(o.t.x,o.t.y);tree(wx,wy,o.t.sh,o.t.tree)}else if(o.f==='hut'){const [wx,wy]=iso(o.t.x,o.t.y);hut(wx,wy)}else if(o.f==='fence')drawFence(o);else if(o.f==='swim')drawSwim(o.sw);else drawBivvy(o.sw,o.a)}
+  drawExtras();drawPoacher(time);drawPops();
+  if(sel){const [wx,wy]=iso(sel.x,sel.y);dia(wx,sel.t==='water'?wy+2:wy-EL,TW-4,TH-2);ctx.lineWidth=3/z+1;ctx.strokeStyle='#ff7b39';ctx.stroke()}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  drawParts();
+  const gl={Cloudy:.08,Rain:.16,Showers:Env.w.wet?.12:.03,Fog:.05}[Env.w.type]||0;
+  if(gl){ctx.fillStyle=`rgba(70,80,92,${gl})`;ctx.fillRect(0,0,W,H)}
+  if(Env.w.fog){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(226,230,232,${Env.w.fog})`);g.addColorStop(1,`rgba(226,230,232,${Env.w.fog*.6})`);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+  const L=light(Sim.s.min/60);
+  if(L.warm>0){ctx.fillStyle=`rgba(255,140,60,${L.warm.toFixed(3)})`;ctx.fillRect(0,0,W,H)}
+  if(L.night>0){ctx.fillStyle=`rgba(8,16,52,${L.night.toFixed(3)})`;ctx.fillRect(0,0,W,H)
+    ctx.globalCompositeOperation='lighter';for(const [gx,gy] of glows){const R=26*z,g=ctx.createRadialGradient(gx,gy,0,gx,gy,R);g.addColorStop(0,`rgba(255,190,90,${(L.night*.9).toFixed(3)})`);g.addColorStop(1,'rgba(255,190,90,0)');ctx.fillStyle=g;ctx.fillRect(gx-R,gy-R,R*2,R*2)}ctx.globalCompositeOperation='source-over'}
+  drawPoacherFx(time);
+}
+
+/* ================= UI ================= */
+const CLOUD='M9 25h15a5.5 5.5 0 0 0 .6-11A7.5 7.5 0 0 0 10.3 12 6.5 6.5 0 0 0 9 25z';
+const rays=(cx,cy,r1,r2,c)=>Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return `<line x1="${(cx+Math.cos(a)*r1).toFixed(1)}" y1="${(cy+Math.sin(a)*r1).toFixed(1)}" x2="${(cx+Math.cos(a)*r2).toFixed(1)}" y2="${(cy+Math.sin(a)*r2).toFixed(1)}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`}).join('');
+const svgI=(b,sz=28)=>`<svg viewBox="0 0 32 32" width="${sz}" height="${sz}" aria-hidden="true">${b}</svg>`;
+const SUN=`<circle cx="16" cy="16" r="6" fill="#ffd24a"/>${rays(16,16,9,12.5,'#ffd24a')}`,MOON='<path d="M19 5a11 11 0 1 0 8 17A9 9 0 0 1 19 5z" fill="#ece6c4"/>';
+const smallSun=n=>n?'<path d="M12 3a7 7 0 1 0 5 11A5.5 5.5 0 0 1 12 3z" fill="#ece6c4"/>':`<circle cx="11" cy="10" r="4.2" fill="#ffd24a"/>${rays(11,10,6.2,8.6,'#ffd24a')}`;
+const cloud=(c='#e8eef1',t='')=>`<path d="${CLOUD}" fill="${c}" transform="${t}"/>`;
+const drops=c=>[10,16,22].map((x,i)=>`<line x1="${x}" y1="${25+i%2}" x2="${x-1.5}" y2="${29.5+i%2}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`).join('');
+const flakes=[9,16,23].map((x,i)=>`<g stroke="#fff" stroke-width="1.4" stroke-linecap="round" transform="translate(${x} ${27+i%2*2})"><line x1="-2.2" y1="0" x2="2.2" y2="0"/><line x1="-1.1" y1="-1.9" x2="1.1" y2="1.9"/><line x1="-1.1" y1="1.9" x2="1.1" y2="-1.9"/></g>`).join('');
+const ICON={
+  frost:svgI('<g stroke="#9fd8ff" stroke-width="2" stroke-linecap="round"><line x1="16" y1="5" x2="16" y2="27"/><line x1="6.5" y1="10.5" x2="25.5" y2="21.5"/><line x1="6.5" y1="21.5" x2="25.5" y2="10.5"/><path d="M13 7l3 3 3-3M13 25l3-3 3 3" fill="none"/></g>',19),
+  lying:svgI('<path d="M2 26q7-9 14-4t14-2v6H2z" fill="#f4f7fa"/><path d="M2 26q7-9 14-4t14-2" fill="none" stroke="#b9c9d4" stroke-width="1"/>',19)};
+function wxIcon(w,night){
+  const up='translate(0 -4)';
+  if(w.snowing)return svgI(cloud('#dfe6ea',up)+flakes);
+  if(w.wet)return svgI((w.type==='Showers'?smallSun(night):'')+cloud(w.type==='Rain'?'#c4ced5':'#e8eef1',up)+drops('#6fb6ff'));
+  switch(w.type){
+    case 'Showers':return svgI(smallSun(night)+cloud());
+    case 'Cloudy':return svgI(cloud('#9aa7b0','translate(-4 -6) scale(.9)')+cloud());
+    case 'Fog':return svgI('<g stroke="#d5dde1" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="11" x2="25" y2="11"/><line x1="8" y1="17" x2="28" y2="17"/><line x1="4" y1="23" x2="22" y2="23"/></g>');
+    case 'Windy':return svgI('<g fill="none" stroke="#e3ebef" stroke-width="2.4" stroke-linecap="round"><path d="M3 12h15a3.5 3.5 0 1 0-3.5-3.5"/><path d="M3 18h21a3.5 3.5 0 1 1-3.5 3.5"/><path d="M3 24h9"/></g>');
+    default:return svgI(night?MOON:w.label==='Heatwave'?`<circle cx="16" cy="16" r="6.5" fill="#ff8a2a"/>${rays(16,16,9.5,13.5,'#ff5a2a')}`:SUN);
+  }
+}
+function setText(id,html){const e=$(id);if(e._v!==html){e._v=html;e.innerHTML=html}}
+function hud(){
+  const s=Sim.s,d=Sim.date(),wx=Sim.weather(),hh=String(Math.floor(s.min/60)).padStart(2,'0'),mm=String(Math.floor(s.min%60/10)*10).padStart(2,'0');
+  const mp=Sim.s.speed===0||(Sim.s.pauseMenus!==false&&!!document.querySelector('.modal.open'));
+  setText('clock',`${speedIcon(mp?0:Sim.s.speed)}<span class="tm">${hh}:${mm}</span><small>${d.dn} · ${d.season} · day ${d.sd} · Year ${d.yr}</small>`);
+  const night=s.min<360||s.min>=1260,lying=(s.snow||0)>.3;
+  setText('wx',`${wxIcon(wx,night)}${wx.frost>.15&&!wx.snowing?ICON.frost:''}${lying?ICON.lying:''}<span><b>${wx.air}°</b><small>Water ${wx.water}°</small></span>`);
+  const lab=`${wx.label}${lying?', snow lying':''}. Air ${wx.air}°, water ${wx.water}°`;if($('wx').title!==lab){$('wx').title=lab;$('wx').setAttribute('aria-label',lab)}
+  setText('money',money(s.money));$('money').classList.toggle('neg',s.money<=0);setText('lakeTxt',esc(Sim.lakeName()));
+  document.querySelectorAll('#speed button').forEach(b=>b.classList.toggle('on',+b.dataset.sp===s.speed));
+  $('bBuild').classList.toggle('on',mode==='build'||mode==='remove');
+}
+function info(){
+  const s=Sim.s,el=$('info');let T,P;
+  let extra='';
+  if(mode==='build'||mode==='remove'){extra=`<div class="seg" style="margin-top:8px"><button data-im="build" class="${mode==='build'?'on':''}">Place</button><button data-im="remove" class="${mode==='remove'?'on':''}">Remove</button><button data-im="look">Done</button></div>`;
+    if(mode==='build'){T='Build a swim';P=`Tap a green spot on the bank. £${SWIM_COST} each · ${s.swims.length} of ${MAX_SWIMS} built.`}
+    else{T='Remove a swim';P=`Tap a swim to take it out. You get £${SWIM_COST/2} back.`}}
+  else if(!sel){const t=Sim.totals(),big=biggest();T=Sim.lakeName();P=`${s.fish.length} carp${big?`, the biggest is ${fishName(big)} at ${fmtLb(big.lb)}`:''}. ${s.anglers.length} angler${s.anglers.length===1?'':'s'} on the bank · ${s.swims.length} of ${MAX_SWIMS} swims built · reputation ${stars(s.rep).toFixed(1)}★.${s.swims.length?'':' Build swims so anglers can visit.'}`}
+  else{const t=sel,w=Sim.swimAt(t.x,t.y);
+    if(w){const a=Sim.anglerAt(w.peg),dep=`Fishing into about ${Sim.fishingDepth(t.x,t.y).toFixed(1)} ft.`;
+      if(a){const n=a.catches.length,best=n?Math.max(...a.catches.map(c=>c.lb)):0;T=`Swim ${w.peg} · ${a.name}`;P=`${TICKETS[a.type].n}. ${n?`${n} fish so far, best ${fmtLb(best)}.`:'No fish yet.'} ${dep}`}
+      else{const nb=s.bookings.filter(b=>b.peg===w.peg).sort((x,y)=>x.day-y.day)[0];T=`Swim ${w.peg}`;P=`Empty. ${nb?`Next booking: ${nb.name}, ${DOW[nb.day%7]} ${Sim.date(nb.day).season} ${Sim.date(nb.day).sd}.`:'No bookings yet.'} ${dep}`}}
+    else if(t.t==='water'){T=t.reed?'Reedy margin':'Open water';P=`${t.depth.toFixed(1)} ft deep.${t.reed?' Carp like to patrol the reeds.':t.depth>7?' One of the deepest areas, where carp sit out the winter.':''}`}
+    else if(t.hut){T='Fishery hut';P='Your office. The tackle shop and café come later.'}
+    else if(t.island){T='Island';P='Overhanging trees give the fish cover. No swims here.'}
+    else if(t.tree){[T,P]=TREES[t.tree]||TREES.oak}
+    else if(t.t==='gravel'){T='Car park';P='Where anglers will arrive.'}
+    else if(t.t==='path'){T='Footpath';P='Leads anglers around the lake.'}
+    else if(t.bank){T='Bank';P='A good spot for a swim.'}
+    else{T='Meadow';P='Open grass.'}}
+  el.style.display='block';$('infoT').textContent=T;$('infoP').textContent=P;const ex=$('infoX2');if(ex._v!==extra){ex._v=extra;ex.innerHTML=extra}
+}
+/* ---------- stock screen ---------- */
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fishName=f=>f.name||`${VAR[f.var].n} no. ${f.id}`;
+const biggest=()=>Sim.s.fish.reduce((a,f)=>!a||f.lb>a.lb?f:a,null);
+const potGrade=p=>p>=30?'Elite':p>=26?'High':p>=22?'Good':'Modest';
+const dayLabel=day=>{const d=Sim.date(day);return `${d.season} ${d.sd}, Yr ${d.yr}`};
+function activity(c){return c.T>26?'Stressed by the heat':c.tf===0?'Dormant, not feeding':c.tf<.35?'Feeding slowly':c.tf<.75?'Feeding':'Feeding hard'}
+function trendOz(f){const h=f.hist;let i=h.length-1;if(i>0&&h[i][0]===Sim.s.day)i--;if(i<0||h[i][0]===Sim.s.day)return null;return Math.round((f.lb-h[i][1])*16)}
+function shadeHex(h,k){const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(k<0?v*(1+k):v+(255-v)*k));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
+function carpSVG(f,w){
+  const v=VAR[f.var],r=rng(f.id*7919+3),k=Math.min(1,f.lb/30),top=25-k*7,bel=57+k*6,id='c'+f.id+'w'+w;
+  const ghost=f.var==='ghost',col=v.col,back=ghost?'#8c8a82':shadeHex(col,-.55),belly=ghost?'#f6f3ec':'#f0dc9c';
+  const fin=ghost?'#b9b2a4':shadeHex(col,-.25),lowFin=ghost?'#c9a898':'#a2582c',edge=shadeHex(col,-.6);
+  const body=`M151 44C149 37 141 31 128 28C114 ${top} 96 ${top} 78 ${top+3}C60 ${top+6} 44 30 32 35L30 47C44 50 58 ${bel} 80 ${bel}C102 ${bel} 120 ${bel-4} 134 55C142 52 148 50 151 47Z`;
+  let sc='';
+  const scale=(x,y,rr,fill)=>`<path d="M${x.toFixed(1)} ${(y-rr).toFixed(1)}a${rr} ${rr} 0 0 0 0 ${rr*2}${fill?`a${rr*.6} ${rr} 0 0 0 0 -${rr*2}`:''}"/>`;
+  if(f.var==='common'||f.var==='fully'||ghost){for(let x=36,i=0;x<128;x+=5,i++)for(let y=top;y<bel+2;y+=5)sc+=scale(x,y+(i%2)*2.5,3.6)}
+  else if(f.var==='mirror'){
+    for(let x=60;x<108;x+=5+r()*5)if(r()<.75)sc+=`<ellipse cx="${x.toFixed(1)}" cy="${(top+7+r()*2).toFixed(1)}" rx="${(3+r()*2.5).toFixed(1)}" ry="${(3+r()*2).toFixed(1)}"/>`;
+    const n=3+(r()*8|0);for(let i=0;i<n;i++)sc+=`<ellipse cx="${(40+r()*80).toFixed(1)}" cy="${(37+(r()-.5)*(bel-top)*.7).toFixed(1)}" rx="${(3+r()*5).toFixed(1)}" ry="${(3+r()*4).toFixed(1)}"/>`;
+    for(let x=34;x<50;x+=5)sc+=`<ellipse cx="${x}" cy="${41+(r()-.5)*3}" rx="2.6" ry="3"/>`;
+  }
+  else if(f.var==='linear'){for(let x=36;x<124;x+=6)sc+=`<ellipse cx="${x}" cy="${(41+(r()-.5)*2).toFixed(1)}" rx="3.2" ry="3.6"/>`;for(let x=58;x<102;x+=6)sc+=`<ellipse cx="${x}" cy="${(top+6+(r()-.5)*2).toFixed(1)}" rx="2.8" ry="3"/>`}
+  else{for(let x=62;x<100;x+=7)if(r()<.5)sc+=`<ellipse cx="${x}" cy="${top+6}" rx="2.4" ry="2.6"/>`}
+  const lined=f.var==='common'||f.var==='fully'||ghost;
+  let blot='';if(ghost)for(let i=0;i<5;i++)blot+=`<ellipse cx="${(70+r()*70).toFixed(1)}" cy="${(top+4+r()*14).toFixed(1)}" rx="${(3+r()*6).toFixed(1)}" ry="${(2+r()*4).toFixed(1)}" fill="#55524a" opacity=".55"/>`;
+  return `<svg viewBox="0 0 160 82" width="${w}" height="${Math.round(w*82/160)}" aria-hidden="true"><defs>
+<linearGradient id="g${id}" x1="0" y1="${top}" x2="0" y2="${bel}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${back}"/><stop offset=".42" stop-color="${col}"/><stop offset=".75" stop-color="${shadeHex(col,.35)}"/><stop offset="1" stop-color="${belly}"/></linearGradient>
+<linearGradient id="h${id}" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".22" stop-color="#000" stop-opacity="0"/></linearGradient>
+<clipPath id="k${id}"><path d="${body}"/></clipPath></defs>
+<path d="M33 35C24 30 14 20 5 11C10 23 14 32 17 41C14 50 10 59 5 71C14 62 24 52 33 47Z" fill="${fin}"/><path d="M17 41C14 50 10 59 5 71C14 62 24 52 33 47Z" fill="${lowFin}" opacity=".45"/>
+<path d="M107 ${top+1}L101 ${top-13}Q82 ${top-7} 54 ${top+6}L57 ${top+10}Z" fill="${fin}"/>
+<path d="M64 ${bel-3}L53 ${bel+9}Q47 ${bel+5} 45 ${bel-6}Z" fill="${lowFin}"/><path d="M95 ${bel-1}L83 ${bel+11}Q76 ${bel+7} 78 ${bel-2}Z" fill="${lowFin}"/>
+<path d="${body}" fill="url(#g${id})"/>
+<g clip-path="url(#k${id})">
+<g fill="${lined?'none':shadeHex(col,.18)}" stroke="${ghost?'#9e988a':edge}" stroke-width="${lined?.7:.9}" opacity="${lined?.55:.85}">${sc}</g>${blot}
+<path d="M128 39C105 39 70 41 31 41" stroke="${edge}" stroke-width=".7" opacity=".45" fill="none"/>
+<ellipse cx="96" cy="${top+11}" rx="40" ry="5" fill="#fff" opacity=".1"/>
+<rect x="0" y="0" width="160" height="82" fill="url(#h${id})"/></g>
+<path d="M129 31Q121 42 129 ${bel-5}" stroke="${edge}" stroke-width="1.3" fill="none" opacity=".7"/>
+<path d="M125 ${bel-9}Q115 ${bel+5} 103 ${bel+5}Q110 ${bel-3} 119 ${bel-11}Z" fill="${lowFin}" opacity=".85"/>
+<circle cx="137" cy="37.5" r="3.6" fill="#c9a24a"/><circle cx="137.4" cy="37.5" r="2.2" fill="#140c05"/><circle cx="138.3" cy="36.6" r=".7" fill="#fff"/>
+<path d="M151 46.5q-4 3-8 1.8" stroke="#3a2614" stroke-width="1.1" fill="none"/>
+<path d="M147.5 48.5q2.5 5-1.5 9M143.5 48.6q-.5 3.5-3.5 5.5" stroke="${shadeHex(col,-.4)}" stroke-width="1" fill="none" stroke-linecap="round"/></svg>`;
+}
+let stockView=null,sortBy='lb',sellArm=null,renameId=null;
+const SORTS={lb:['Weight',(a,b)=>b.lb-a.lb],name:['Name',(a,b)=>fishName(a).localeCompare(fishName(b))],age:['Age',(a,b)=>b.age-a.age],new:['Newest',(a,b)=>b.stocked-a.stocked||b.id-a.id]};
+function seg(act,cur,opts){return `<div class="seg">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" class="${String(v)===String(cur)?'on':''}">${l}</button>`).join('')}</div>`}
+function renderStock(){
+  const s=Sim.s,c=Sim.cond(),b=$('sBody');
+  if(stockView!=null){const f=s.fish.find(x=>x.id===stockView);if(f){b.innerHTML=detailHTML(f);requestAnimationFrame(()=>drawGraph(f));const ip=$('rnIn');if(ip){ip.focus();ip.select()}return}stockView=null}
+  const big=biggest(),st=c.ratio<.6?['Comfortable','#8be07a']:c.ratio<.85?['Busy','#f2c14e']:['Overstocked','#ff7a66'];
+  const speed=c.tf*FEED[s.feed].food*Math.min(1,c.dens),sp=speed===0?'None':speed<.35?'Slow':speed<.7?'Steady':'Fast';
+  const fish=[...s.fish].sort(SORTS[sortBy][1]),rank=new Map([...s.fish].sort((a,b)=>b.lb-a.lb).map((f,i)=>[f.id,i+1]));
+  b.innerHTML=`<div class="tiles">
+<div class="tile"><b>${s.fish.length} carp</b><span>${Math.round(c.bio)} lb in total</span></div>
+<div class="tile"><b>${big?fmtLb(big.lb):'None'}</b><span>Biggest${big?': '+esc(fishName(big)):''}</span></div>
+<div class="tile"><b>${Math.round(c.T)}° water</b><span>${activity(c)}</span></div>
+<div class="tile"><b>${sp}</b><span>Growth right now</span></div></div>
+<h4>Stocking level</h4><div class="tile"><b style="color:${st[1]}">${st[0]}</b><div class="meter"><i style="width:${Math.min(100,c.ratio/1.1*100).toFixed(0)}%;background:${st[1]}"></i></div><span>${Math.round(c.per)} lb per acre. More fish means more bites, but crowded fish grow slowly and can get ill. Feeding raises how much the lake can hold.</span></div>
+<h4>Feeding programme</h4>${seg('feed',s.feed,FEED.map((f,i)=>[i,`${f.n}${f.cost?' · £'+f.cost+'/day':''}`]))}
+<div class="tiles" style="margin-top:8px">${FEED.map((f,i)=>`<div class="tile" style="${s.feed===i?'outline:2px solid var(--acc)':''}"><b style="font-size:17px">${f.n}</b><span>${i===0?'No growth, fewer young fish, but carp bite more. Fish start dying after '+STARVE+' days unfed.':i===1?'Steady growth, normal spawning and bites.':'Fastest growth and most young fish, but full carp bite less.'}</span></div>`).join('')}</div>
+${s.feed===0?`<div class="tile" style="margin-top:8px;border:2px solid ${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}"><b style="color:${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}">${(s.unfed||0)>=STARVE?'Starving':`${Math.max(0,STARVE-(s.unfed||0))} days until starving`}</b><span>Unfed for ${s.unfed||0} day${s.unfed===1?'':'s'}.</span></div>`:''}
+<p class="note" style="margin-top:6px">Carp only grow when the water is above 8°, so they put on weight from spring to autumn.</p>
+<h4>Buy from the fish farm</h4><div class="packs">${PACKS.map(p=>`<div class="pack"><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
+<h4>Your carp</h4>${seg('sort',sortBy,Object.entries(SORTS).map(([k,v])=>[k,v[0]]))}
+<div class="list" style="margin-top:8px">${fish.map(f=>{const t=trendOz(f);return `<button class="row" data-act="fish" data-v="${f.id}">${carpSVG(f,84)}<span><span class="n">${rank.get(f.id)}. ${esc(fishName(f))}</span><span class="v">${VAR[f.var].n} · ${f.age<1?'under 1':Math.floor(f.age)} yrs</span></span><span class="w">${fmtLb(f.lb)}${t==null?'':`<small class="${t<0?'dn':''}">${t>=0?'+':''}${t}oz since weigh-in</small>`}</span></button>`}).join('')||'<p class="note">The lake is empty. Buy some carp above.</p>'}</div>`;
+}
+function detailHTML(f){
+  const v=Math.round(f.lb*15);
+  return `<button data-act="back">‹ All carp</button>
+<div class="fishbig" style="margin-top:10px">${carpSVG(f,320)}</div>
+${renameId===f.id?`<form class="rn" data-v="${f.id}"><input id="rnIn" maxlength="24" value="${esc(f.name)}" placeholder="New name" aria-label="New name" autocomplete="off" enterkeyhint="done"><button class="go">Save</button><button type="button" data-act="rncancel">Cancel</button></form>`
+:`<div class="tt"><h2>${esc(fishName(f))}</h2>${f.name||f.lb>=LAKE.nameAt?`<button data-act="rename" data-v="${f.id}">Rename</button>`:''}</div>`}
+${!f.name&&f.lb<LAKE.nameAt?`<p class="note" style="margin:-2px 0 10px">You can name this carp once it reaches ${LAKE.nameAt}lb. ${fmtLb(LAKE.nameAt-f.lb)} to go.</p>`:''}
+<div class="kv">
+<div class="tile"><b>${fmtLb(f.lb)}</b><span>Weight</span></div>
+<div class="tile"><b>${VAR[f.var].n}</b><span>${f.sex==='F'?'Female':'Male'}</span></div>
+<div class="tile"><b>${f.age<1?'Under 1':Math.floor(f.age)} yrs</b><span>Age</span></div>
+<div class="tile"><b>${potGrade(f.pot)}</b><span>Growth potential</span></div>
+<div class="tile"><b>${Math.round(f.health*100)}%</b><span>Health</span></div>
+<div class="tile"><b>${f.caps?f.caps.length:0}</b><span>Times caught</span></div>
+<div class="tile"><b>${dayLabel(f.stocked)}</b><span>${esc(f.src)}</span></div></div>
+<h4>Weight over time</h4><div class="gfig"><svg id="gfig"></svg></div>
+<p class="note" style="margin-top:6px">Weighed every 10 days. Carp lose some weight in winter and after spawning.</p>
+<h4>Captures</h4>${f.caps&&f.caps.length?`<div class="rl">${f.caps.slice().reverse().slice(0,12).map((c,i)=>`<div class="rr"><span class="k">${f.caps.length-i}</span><span><b>${esc(c.angler)}</b><span>Peg ${c.peg} · ${dayLabel(c.day)}</span></span><span class="w">${fmtLb(c.lb)}</span></div>`).join('')}</div>`:'<p class="note">Never been caught.</p>'}
+<h4>Remove from the lake</h4><button data-act="sell" data-v="${f.id}" class="${sellArm===f.id?'danger':''}" style="width:100%">${sellArm===f.id?`Tap again to sell for ${money(v)}`:`Sell to the fish farm · ${money(v)}`}</button>`;
+}
+function drawGraph(f){
+  const el=$('gfig');if(!el)return;const W=el.clientWidth,H=el.clientHeight,pts=[...f.hist];
+  if(!pts.length||pts[pts.length-1][0]!==Sim.s.day)pts.push([Sim.s.day,f.lb]);
+  if(pts.length<2){el.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#b8cbbd" font-size="14">The first weigh-in is within 10 days</text>`;return}
+  const x0=pts[0][0],x1=pts[pts.length-1][0]||1,ys=pts.map(p=>p[1]),lo=Math.floor(Math.min(...ys)-.5),hi=Math.ceil(Math.max(...ys)+.5),L=40,R=14,T=14,B=26;
+  const X=d=>L+(d-x0)/((x1-x0)||1)*(W-L-R),Y=w=>T+(hi-w)/((hi-lo)||1)*(H-T-B);
+  const line=pts.map((p,i)=>`${i?'L':'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('');
+  el.innerHTML=`<line x1="${L}" x2="${W-R}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="rgba(255,255,255,.15)"/><line x1="${L}" x2="${W-R}" y1="${Y(hi)}" y2="${Y(hi)}" stroke="rgba(255,255,255,.15)"/>
+<text x="${L-6}" y="${Y(hi)+4}" text-anchor="end" fill="#b8cbbd" font-size="12">${hi}lb</text><text x="${L-6}" y="${Y(lo)+4}" text-anchor="end" fill="#b8cbbd" font-size="12">${lo}lb</text>
+<path d="${line}" fill="none" stroke="#ff7b39" stroke-width="2.5" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" fill="#ff7b39"/>`).join('')}
+<text x="${L}" y="${H-8}" fill="#b8cbbd" font-size="12">${dayLabel(x0)}</text><text x="${W-R}" y="${H-8}" text-anchor="end" fill="#b8cbbd" font-size="12">Today</text>`;
+}
+const stars=rep=>Math.min(5,Math.max(.5,Math.round((1+rep/25)*2)/2));
+let starN=0;
+function starSVG(v){let o='';for(let i=0;i<5;i++){const f=v>=i+1?1:v>=i+.5?.5:0,id='sg'+(starN++);o+=`<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><defs><linearGradient id="${id}"><stop offset="${f}" stop-color="#ffc94a"/><stop offset="${f}" stop-color="#3a4f42"/></linearGradient></defs><path d="M10 1.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L10 14.8l-5.2 2.8 1-5.8L1.5 7.7l5.9-.8z" fill="url(#${id})"/></svg>`}return `<span class="stars" aria-label="${v} out of 5 stars">${o}</span>`}
+const recName=r=>r.name||`${VAR[r.var].n} no. ${r.fid}`;
+function recRow(r,k,pre=''){return `<div class="rr"><span class="k">${k}</span><span><b>${pre}${esc(recName(r))}</b><span>${esc(r.angler)} · peg ${r.peg} · ${dayLabel(r.day)}</span></span><span class="w">${fmtLb(r.lb)}</span></div>`}
+function renderRecords(){
+  const s=Sim.s,R=s.records,ys=Sim.yearStats(),d=Sim.date(),st=stars(s.rep),b=$('rBody');
+  const live=s.fish.find(f=>R.big&&f.id===R.big.fid);
+  b.innerHTML=(R.big?`<div class="hero">${carpSVG({id:R.big.fid,var:R.big.var,lb:R.big.lb},300)}<div class="big">${fmtLb(R.big.lb)}</div><p><b>${esc(recName(R.big))}</b>, caught by ${esc(R.big.angler)} from peg ${R.big.peg}</p><p>${dayLabel(R.big.day)}${live?'':' · no longer in the lake'}</p></div>`
+    :`<div class="hero"><div class="big" style="font-size:28px">No record yet</div><p>Build swims and anglers will turn up in the mornings. The first carp out sets the lake record.</p></div>`)+
+  `<div class="tiles">
+<div class="tile"><b>${starSVG(st)}</b><span>Reputation ${st.toFixed(1)} of 5</span></div>
+<div class="tile"><b>${ys.catches}</b><span>Carp caught in Year ${d.yr}</span></div>
+<div class="tile"><b>${ys.sessions}</b><span>Angler visits this year</span></div>
+<div class="tile"><b>${ys.sessions?Math.round(ys.blanks/ys.sessions*100):0}%</b><span>Sessions that blanked</span></div>
+<div class="tile"><b>${money(ys.income)}</b><span>Ticket money this year</span></div></div>
+<h4>On the bank now</h4><div class="rl">${s.anglers.map(a=>{const n=a.catches.length,best=n?Math.max(...a.catches.map(c=>c.lb)):0;return `<div class="rr"><span class="k">${a.peg}</span><span><b>${esc(a.name)}</b><span>${TICKETS[a.type].n}</span></span><span class="w">${n?`${n} fish`:'–'}${n?`<span style="display:block;font:600 12px Inter,sans-serif">best ${fmtLb(best)}</span>`:''}</span></div>`}).join('')||'<p class="note">Nobody is fishing right now.</p>'}</div>
+<h4>Records by variety</h4><div class="rl">${Object.keys(VAR).filter(k=>R.vars[k]).map(k=>recRow(R.vars[k],'•',VAR[k].n+': ')).join('')||'<p class="note">None yet.</p>'}</div>
+<h4>Top 10 captures</h4><div class="rl">${R.top.map((r,i)=>recRow(r,i+1)).join('')||'<p class="note">None yet.</p>'}</div>
+<h4>Latest catches</h4><div class="rl">${R.log.slice(0,15).map(r=>recRow(r,'•')).join('')||'<p class="note">None yet.</p>'}</div>
+<p class="note" style="margin-top:12px">Happy anglers raise your reputation, and a better reputation brings more anglers and lets you charge more. Read what they say under Business, Reviews.</p>`;
+}
+function sessionLabel(q){const d0=Sim.date(q.day),last=q.day+NIGHTS[q.type]-(q.type==='day'?1:0),d1=Sim.date(last);return q.type==='day'?`${d0.dn}, ${d0.season} ${d0.sd}`:`${d0.dn} ${d0.season} ${d0.sd} to ${d1.dn} ${d1.sd}`}
+function leftLabel(q){const hrs=Math.max(0,q.expires-(Sim.s.day*24+Math.floor(Sim.s.min/60)));return hrs>=24?`${Math.floor(hrs/24)}d ${hrs%24}h`:`${hrs}h`}
+function renderInbox(){
+  const s=Sim.s,b=$('inBody');
+  b.innerHTML=`<div class="tile" style="display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap"><span><b style="font-size:17px">Receptionist</b><span>${s.autoAccept?`Hired. Every request is accepted for you. Costs ${money(RECEPTION)} a day.`:`Hire one for ${money(RECEPTION)} a day and every booking request is accepted for you. Handy at 10× and 50×.`}</span></span>${seg('auto',s.autoAccept?1:0,[[0,'Not hired'],[1,'Hired']])}</div>
+  <h4>Booking requests${s.requests.length?` (${s.requests.length})`:''}</h4>
+  <div class="rl">${s.requests.slice().sort((x,y)=>x.expires-y.expires).map(q=>{const peg=Sim.freePegFor(q);return `<div class="rqc"><span><b>${esc(q.name)}</b> wants a ${TICKETS[q.type].n.toLowerCase()}<span class="note" style="display:block">${sessionLabel(q)} · peg ${peg??q.peg}${peg!=null&&peg!==q.peg?` (asked for ${q.peg})`:''} · <b style="color:var(--ok)">${money(q.fee)}</b></span><span class="note" style="display:block;${(q.expires-(Sim.s.day*24+Math.floor(Sim.s.min/60)))<8?'color:#ff9a8a':''}">Answer within ${leftLabel(q)} or it's cancelled</span></span>
+    <div class="row2"><button data-act="acc" data-v="${q.id}" class="go" ${peg==null?'disabled':''}>${peg==null?'Fully booked':'Accept'}</button><button data-act="dec" data-v="${q.id}">Decline</button></div></div>`}).join('')||'<p class="note">No requests waiting. Anglers send them during the day, 8am to 8pm. Unanswered requests get cancelled, and most of those anglers leave a bad review.</p>'}</div>
+  <h4>Messages</h4><div>${s.inbox.map(m=>`<div class="msg${m.read?'':' un'}"><i></i><div>${esc(m.text)}<span>${dayLabel(m.day)}, ${String(Math.floor(m.min/60)).padStart(2,'0')}:00</span></div></div>`).join('')||'<p class="note">Nothing yet.</p>'}</div>`;
+}
+let lastBadge=0;
+function badge(){const s=Sim.s,n=s.requests.length+s.inbox.filter(m=>!m.read).length,el=$('bInbox');if(n!==lastBadge){if(n>lastBadge){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump')}lastBadge=n;$('ibd').textContent=n>99?'99+':n;el.classList.toggle('has',n>0);el.setAttribute('aria-label',`Inbox, ${n} new`)}}
+const inboxOpen=()=>$('inbox').classList.contains('open');
+$('inBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,s=Sim.s;
+  if(a==='auto'){const was=s.autoAccept;s.autoAccept=b.dataset.v==='1';if(s.autoAccept&&!was){let n=0;for(const q of s.requests.slice())if(Sim.accept(q.id).ok)n++;toast(`Receptionist hired · ${money(RECEPTION)} a day${n?` · ${n} accepted`:''}`)}else if(!s.autoAccept&&was)toast('Receptionist let go')}
+  else if(a==='acc'){const r=Sim.accept(+b.dataset.v);toast(r.ok?`Booked ${r.b.name} on peg ${r.b.peg} · ${money(r.b.fee)}`:r.why)}
+  else if(a==='dec'){Sim.decline(+b.dataset.v)}
+  save();renderInbox();badge();if(bizOpen())renderBiz()};
+$('bInbox').onclick=()=>{renderInbox();$('inbox').classList.add('open');$('inPanel').scrollTop=0;setTimeout(()=>{for(const m of Sim.s.inbox)m.read=true;badge()},600)};
+$('inClose').onclick=()=>{$('inbox').classList.remove('open');for(const m of Sim.s.inbox)m.read=true;badge()};
+$('inbox').onclick=e=>{if(e.target.id==='inbox')$('inClose').onclick()};
+let lakeTab='water';
+function doStatus(v){return v<2.5?['Critical','#ff6b5b']:v<4?['Danger','#f2a14e']:v<6?['Low','#f2d24e']:['Healthy','#7fd36b']}
+function lakeAlert(){const S=Sim.s;return S.water.do<4||S.otter.state!=='none'||S.fence.some(v=>v<FENCE_GAP)}
+function renderLake(){
+  const S=Sim.s,b=$('lkBody'),w=Sim.weather(),W=S.water,tabs=[['water','Water'],['fence','Fence'],['sec','Security']];
+  let h=`<div class="seg" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${lakeTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+  if(lakeTab==='water'){
+    const [st,col]=doStatus(W.do),alg=W.algae<.3?'Low':W.algae<.55?'Moderate':W.algae<.8?'High':'Algae bloom';
+    h+=`<div class="tile"><span>Dissolved oxygen</span><div class="do"><b>${W.do.toFixed(1)}</b><span>mg/L</span><span class="chip" style="background:${col}">${st}</span></div>
+      <div class="scale"><i style="left:calc(${Math.min(100,W.do/12*100).toFixed(1)}% - 2px)"></i></div><div class="sl"><span>0</span><span>2.5 fish die</span><span>4 stress</span><span>6</span><span>12</span></div></div>
+    <div class="tiles" style="margin-top:8px"><div class="tile"><b>${w.water}°</b><span>Water${w.heat>2?' · heatwave':''}</span></div><div class="tile"><b>${Math.min(...W.hist.slice(-24),W.do).toFixed(1)}</b><span>Lowest in the last 24 hours</span></div><div class="tile"><b>${alg}</b><span>Algae</span></div><div class="tile"><b>${w.wind>.6?'Windy':w.wind>.3?'Breezy':'Still'}</b><span>Wind mixes in oxygen</span></div></div>
+    <h4>Last 48 hours</h4><div class="gfig" style="height:150px"><svg id="dofig"></svg></div>
+    <h4>Aerators</h4><div class="tile"><b>${S.aer.n} of ${AER.max} fitted${S.aer.n?` · ${S.aer.on?'running':'off'}`:''}</b><span>Aerators push oxygen into the water. Auto runs them at night in warm weather and whenever oxygen drops below 6. Each costs ${money(AER.run)} an hour while running.</span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${S.aer.n<AER.max?`<button data-act="buyAer" class="go">Buy an aerator · ${money(AER.cost)}</button>`:''}${S.aer.n?seg('aerMode',S.aer.mode,[['off','Off'],['auto','Auto'],['on','On']]):''}</div></div>
+    <p class="note" style="margin-top:10px">Oxygen drops overnight and is lowest just before dawn. Heatwaves, still air, algae blooms and lots of fish make it worse. Heavy feeding also feeds the algae. Below 4 the carp stop feeding and below 2.5 they start to die, the biggest first.</p>`;
+  }else if(lakeTab==='fence'){
+    const O=S.otter,tot=S.fence.reduce((t,v,i)=>t+Sim.repairCost(i),0),gaps=S.fence.filter(v=>v<FENCE_GAP).length;
+    const ot=O.state==='visiting'?['An otter is getting in at night','#ff6b5b','It will keep taking fish until every gap is fixed.']:O.state==='signs'?['Otter prints found','#f2a14e',`Seen by the gap at ${Sim.segName(O.seg)}. Repair it before it comes back.`]:['No otters','#7fd36b','Keep the fence in good repair to keep it that way.'];
+    h+=`<div class="tile" style="border:2px solid ${ot[1]}"><b style="color:${ot[1]}">${ot[0]}</b><span>${ot[2]}</span></div>
+    <div class="tiles" style="margin-top:8px"><div class="tile"><b>${gaps}</b><span>Gap${gaps===1?'':'s'} in the fence</span></div><div class="tile"><b>${Math.round(S.fence.reduce((a,b)=>a+b,0)/16)}%</b><span>Average condition</span></div></div>
+    ${tot>0?`<button data-act="repairAll" class="go" style="width:100%;margin-top:10px" ${S.money<tot?'disabled':''}>Repair everything · ${money(tot)}</button>`:''}
+    <h4>Fence sections</h4><div class="rl">${S.fence.map((v,i)=>{const c=v<FENCE_GAP?'#ff6b5b':v<60?'#f2c14e':'#7fd36b',cost=Sim.repairCost(i);return `<div class="fs"><span><b>${Sim.segName(i)}</b><small style="color:${c}">${v<FENCE_GAP?'Gap!':Math.round(v)+'%'}</small></span><div class="fbar"><i style="width:${v}%;background:${c}"></i></div>${cost>0?`<button data-act="rep" data-v="${i}">Fix · ${money(cost)}</button>`:'<span class="note">Good</span>'}</div>`}).join('')}</div>
+    <p class="note" style="margin-top:10px">Fences wear out over time, faster in storms, and falling trees can knock sections down. Below 25% a section has a gap that otters can use.</p>`;
+  }else{
+    const k=Sim.poachRisk(),yr=k*YEAR,[rw,rc]=yr<.6?['Low','#7fd36b']:yr<1.6?['Medium','#f2c14e']:['High','#ff6b5b'];
+    h+=`<div class="tile" style="border:2px solid ${rc}"><b style="color:${rc}">Poaching risk: ${rw}</b><span>About ${yr<.1?'none':yr.toFixed(1)} raid${yr>=.95&&yr<1.05?'':'s'} a year at this level. Named carp and a big lake record attract poachers. Anglers night-fishing on the bank put them off.</span></div>
+    <h4>Security</h4><div class="rl">${Object.entries(SEC).map(([key,it])=>`<div class="rqc"><span><b>${it.n}</b><span class="note" style="display:block">${key==='gate'?'Stops vehicles getting to the bank at night.':'Cameras over the car park and the bank. Poachers think twice.'} Cuts the risk by ${Math.round((1-it.mult)*100)}%.</span></span>${S.sec[key]?'<span class="note" style="color:var(--ok)">Fitted</span>':`<button data-act="sec" data-v="${key}" class="go" ${S.money<it.cost?'disabled':''}>Fit · ${money(it.cost)}</button>`}</div>`).join('')}
+    <div class="rqc"><span><b>Night bailiff</b><span class="note" style="display:block">Patrols at night, cuts the risk by 60% and catches poachers half the time. Costs ${money(BAILIFF)} a day.</span></span>${seg('bailiff',S.sec.bailiff?1:0,[[0,'Not hired'],[1,'Hired']])}</div></div>
+    <h4>Incidents</h4><div>${S.incidents.map(m=>`<div class="msg"><i style="background:${m.kind==='poach'?'#ff6b5b':m.kind==='otter'?'#f2a14e':m.kind==='oxygen'?'#7fc8ff':'#b8cbbd'}"></i><div>${esc(m.text)}<span>${dayLabel(m.day)}</span></div></div>`).join('')||'<p class="note">Nothing has happened yet.</p>'}</div>`;
+  }
+  b.innerHTML=h;if(lakeTab==='water')requestAnimationFrame(drawDO);
+}
+function drawDO(){const el=$('dofig');if(!el)return;const W=el.clientWidth,H=el.clientHeight,d=Sim.s.water.hist;if(d.length<2){el.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#b8cbbd" font-size="13">Readings build up hour by hour</text>`;return}
+  const L=30,R=10,T=10,B=22,mx=Math.max(12,...d),X=i=>L+i/(d.length-1)*(W-L-R),Y=v=>T+(1-v/mx)*(H-T-B);
+  const band=(lo,hi,c)=>`<rect x="${L}" y="${Y(hi)}" width="${W-L-R}" height="${Y(lo)-Y(hi)}" fill="${c}"/>`;
+  el.innerHTML=band(0,2.5,'rgba(217,71,58,.25)')+band(2.5,4,'rgba(242,161,78,.18)')+[0,4,8,12].map(v=>`<text x="${L-6}" y="${Y(v)+4}" text-anchor="end" fill="#b8cbbd" font-size="11">${v}</text>`).join('')+
+    `<path d="${d.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="#7fc8ff" stroke-width="2.2" stroke-linejoin="round"/><text x="${L}" y="${H-6}" fill="#b8cbbd" font-size="11">48 hours ago</text><text x="${W-R}" y="${H-6}" text-anchor="end" fill="#b8cbbd" font-size="11">Now</text>`}
+$('lkBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,S=Sim.s;let r;
+  if(a==='tab'){lakeTab=b.dataset.v;$('lkPanel').scrollTop=0}
+  else if(a==='buyAer'){r=Sim.buyAer();toast(r.ok?'Aerator fitted':r.why)}
+  else if(a==='aerMode')S.aer.mode=b.dataset.v;
+  else if(a==='rep'){r=Sim.repair(+b.dataset.v);toast(r.ok?`Fence repaired · ${money(r.c)}`:r.why)}
+  else if(a==='repairAll'){let t=0;for(let i=0;i<16;i++){const q=Sim.repair(i);if(q.ok)t+=q.c}toast(t?`Fence repaired · ${money(t)}`:'Not enough money')}
+  else if(a==='sec'){r=Sim.buySec(b.dataset.v);toast(r.ok?`${SEC[b.dataset.v].n} fitted`:r.why)}
+  else if(a==='bailiff'){S.sec.bailiff=b.dataset.v==='1';toast(S.sec.bailiff?`Bailiff hired · ${money(BAILIFF)} a day`:'Bailiff let go')}
+  save();renderLake()};
+const lakeOpen=()=>$('lake').classList.contains('open');
+$('bLake').onclick=()=>{renderLake();$('lake').classList.add('open');$('lkPanel').scrollTop=0};
+$('lkClose').onclick=()=>$('lake').classList.remove('open');
+$('lake').onclick=e=>{if(e.target.id==='lake')$('lake').classList.remove('open')};
+let lastLakeR=0;
+let bizTab='prices';
+function demandWord(f){return f<.35?['Too high','#ff7a66',f]:f<.75?['A bit high','#f2c14e',f]:f<1.15?['About right','#8be07a',f]:['Very cheap','#7fc8ff',f]}
+function renderBiz(){
+  const s=Sim.s,b=$('bzBody'),d=Sim.date(),tabs=[['prices','Prices'],['book','Bookings'],['money','Finance'],['rev','Reviews']];
+  let h=`<div class="seg" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${bizTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+  if(bizTab==='prices'){
+    const D=s.day+1;
+    h+=`<div class="rl">${Object.keys(BASE_PRICE).map(k=>{const f=Sim.priceFactor(k,D),[w,c]=demandWord(f),fair=Math.round(Sim.fair(k,D)/(Sim.isPeak(D)?1.25:1));
+      return `<div class="pr"><span><b>${TICKETS[k].n}</b><span class="note">Anglers expect about ${money(fair)} off-peak</span><div class="dm"><i style="width:${Math.min(100,f/1.3*100).toFixed(0)}%;background:${c}"></i></div><span class="note" style="color:${c}">${w}</span></span>
+      <span class="ctl"><button data-act="pr" data-k="${k}" data-v="-1" aria-label="Lower price">−</button><strong>${money(s.prices[k])}</strong><button data-act="pr" data-k="${k}" data-v="1" aria-label="Raise price">+</button></span></div>`}).join('')}</div>
+    <h4>Peak pricing</h4><p class="note" style="margin-bottom:8px">Summer and weekends (Sat and Sun) are peak days. Anglers will pay a bit more then, and more of them want to come.</p>
+    ${seg('peak',s.peakPct,[0,10,20,30,50].map(v=>[v,v?`+${v}%`:'Off']))}
+    <p class="note" style="margin-top:10px">Tomorrow (${Sim.date(D).dn}, ${Sim.isPeak(D)?'peak':'off-peak'}): day ${money(Sim.priceOn('day',D))} · 24h ${money(Sim.priceOn('h24',D))} · 48h ${money(Sim.priceOn('h48',D))}. New prices apply to new bookings; existing bookings keep the price they booked at.</p>
+    <p class="note" style="margin-top:6px">What anglers expect rises with your reputation and the size of your biggest carp.</p>`;
+  }else if(bizTab==='book'){
+    const days=[...Array(10)].map((_,i)=>s.day+i),nb=s.bookings.length,inc=s.bookings.reduce((t,x)=>t+x.fee,0),ys=Sim.yearStats();
+    h+=`<div class="tiles"><div class="tile"><b>${nb}</b><span>Upcoming bookings</span></div><div class="tile"><b>${money(inc)}</b><span>Due when they arrive</span></div><div class="tile"><b>${ys.noshows}</b><span>No-shows this year</span></div><div class="tile"><b>${ys.cancels}</b><span>Cancellations this year</span></div></div>
+    <div class="key"><span><i style="background:#3d6b8a"></i>Day ticket</span><span><i style="background:#8a6a2f"></i>24 hours</span><span><i style="background:#7a3f6e"></i>48 hours</span><span><i style="outline:2px solid var(--ok);background:transparent"></i>On the bank now</span><span><i style="border:2px dashed var(--muted)"></i>Waiting in your inbox</span></div>
+    ${s.swims.length?`<div class="scroll"><table class="cal"><thead><tr><th></th>${days.map((D,i)=>{const dd=Sim.date(D);return `<th class="${dd.wk?'we':''}">${i?dd.dn:'Today'}<br>${dd.sd}</th>`}).join('')}</tr></thead><tbody>
+    ${s.swims.slice().sort((x,y)=>x.peg-y.peg).map(sw=>`<tr><td class="pk">Peg ${sw.peg}</td>${days.map(D=>{const rq=s.requests.find(x=>x.peg===sw.peg&&Sim.covers(x.day,x.type,D)),bk=s.bookings.find(x=>x.peg===sw.peg&&Sim.covers(x.day,x.type,D)),an=s.anglers.find(a=>a.peg===sw.peg&&Sim.covers(Math.floor(a.arrive/24),a.type,D)),o=an||bk;
+      return o?`<td class="${o.type}${an?' on':''}" title="${esc(o.name)}">${esc(o.name.split(' ')[0])}</td>`:rq?`<td class="rq" title="Request from ${esc(rq.name)}">?</td>`:'<td></td>'}).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="note">Build some swims first.</p>'}
+    <p class="note" style="margin-top:8px">Anglers ask to book up to 10 days ahead. Answer their requests in your inbox. Empty swims can still get walk-ins in the morning. A few cancel, and some don't turn up, especially in bad weather.</p>`;
+  }else if(bizTab==='money'){
+    const k=Math.floor(s.day/SEASON_LEN),keys=Object.keys(s.ledger).map(Number).sort((a,b)=>b-a),cur=s.ledger[k]||{},prev=s.ledger[k-1]||{};
+    const tot=L=>Object.values(L).reduce((a,b)=>a+b,0),fmt=v=>`<span class="${v>=0?'pos':'neg'}">${v<0?'−':''}${money(Math.abs(v))}</span>`,lab=i=>{const dd=Sim.date(i*SEASON_LEN);return `${dd.season} Yr ${dd.yr}`};
+    h+=`<div class="tiles"><div class="tile"><b>${money(s.money)}</b><span>In the bank</span></div><div class="tile"><b>${fmt(tot(cur))}</b><span>Profit so far this season</span></div><div class="tile"><b>${s.ledger[k-1]?fmt(tot(prev)):'–'}</b><span>Profit last season</span></div>
+    </div>
+    <h4>This season</h4><table class="mt"><tbody>${Object.keys(CATS).filter(c=>cur[c]).map(c=>`<tr><td>${CATS[c]}</td><td class="n">${fmt(cur[c])}</td></tr>`).join('')||'<tr><td>Nothing yet</td><td></td></tr>'}<tr class="tot"><td>Profit</td><td class="n">${fmt(tot(cur))}</td></tr></tbody></table>
+    <h4>By season</h4><table class="mt"><thead><tr><th>Season</th><th class="n">In</th><th class="n">Out</th><th class="n">Profit</th></tr></thead><tbody>${keys.map(i=>{const L=s.ledger[i],inc=Object.values(L).filter(v=>v>0).reduce((a,b)=>a+b,0),out=Object.values(L).filter(v=>v<0).reduce((a,b)=>a+b,0);return `<tr><td>${lab(i)}</td><td class="n">${money(inc)}</td><td class="n">${money(-out)}</td><td class="n">${fmt(inc+out)}</td></tr>`}).join('')}</tbody></table>
+    <p class="note" style="margin-top:8px">Feeding${s.autoAccept?` and the receptionist (${money(RECEPTION)} a day) are`:' is'} charged daily.</p>`;
+  }else{
+    const avg=s.reviews.length?s.reviews.slice(0,20).reduce((a,r)=>a+r.stars,0)/Math.min(20,s.reviews.length):0;
+    h+=`<div class="tiles"><div class="tile"><b>${starSVG(stars(s.rep))}</b><span>Reputation ${stars(s.rep).toFixed(1)} of 5</span></div><div class="tile"><b>${avg?avg.toFixed(1)+' ★':'–'}</b><span>Average of the last 20 reviews</span></div></div>
+    <h4>Latest reviews</h4><div class="rl">${s.reviews.map(r=>`<div class="rv">${starSVG(r.stars)}<p>${esc(r.text)}</p><span>${esc(r.name)} · peg ${r.peg} · ${dayLabel(r.day)}</span></div>`).join('')||'<p class="note">No reviews yet. Anglers leave one when they go home.</p>'}</div>`;
+  }
+  b.innerHTML=h;
+}
+$('bzBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,s=Sim.s;
+  if(a==='tab'){bizTab=b.dataset.v;$('bizPanel').scrollTop=0}
+  else if(a==='pr'){const k=b.dataset.k;s.prices[k]=Math.max(1,Math.min(500,s.prices[k]+(+b.dataset.v)));save()}
+  else if(a==='peak'){s.peakPct=+b.dataset.v;save()}
+  renderBiz()};
+const bizOpen=()=>$('biz').classList.contains('open');
+$('bBiz').onclick=()=>{renderBiz();$('biz').classList.add('open');$('bizPanel').scrollTop=0};
+$('bzClose').onclick=()=>$('biz').classList.remove('open');
+$('biz').onclick=e=>{if(e.target.id==='biz')$('biz').classList.remove('open')};
+const recOpen=()=>$('records').classList.contains('open');
+$('bRec').onclick=()=>{renderRecords();$('records').classList.add('open');$('recPanel').scrollTop=0};
+$('rClose').onclick=()=>$('records').classList.remove('open');
+$('records').onclick=e=>{if(e.target.id==='records')$('records').classList.remove('open')};
+$('sBody').onclick=e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v,s=Sim.s;
+  if(a==='feed'){const was=s.feed;s.feed=+v;if(was===0&&s.feed>0&&(s.unfed||0)>=STARVE-10){Sim.msg('Your carp are being fed again.','hunger');s.unfed=0}save()}
+  else if(a==='buy'){const r=Sim.buy(v);toast(r.ok?`${r.n} new carp stocked`:r.why);if(r.ok){initShadows();save()}}
+  else if(a==='sort')sortBy=v;
+  else if(a==='fish'){stockView=+v;sellArm=null;renameId=null;$('stockPanel').scrollTop=0}
+  else if(a==='back'){stockView=null;sellArm=null;renameId=null}
+  else if(a==='rename')renameId=+v;
+  else if(a==='rncancel')renameId=null;
+  else if(a==='sell'){if(sellArm!==+v)sellArm=+v;else{const r=Sim.sell(+v);toast(`Sold for ${money(r)}`);stockView=null;sellArm=null;initShadows();save()}}
+  renderStock();info();
+};
+$('sBody').onsubmit=e=>{e.preventDefault();const r=Sim.rename(+e.target.dataset.v,$('rnIn').value);if(!r.ok){toast(r.why);return}renameId=null;save();toast(`Renamed to ${r.name}`);renderStock();info()};
+const stockOpen=()=>$('stock').classList.contains('open');
+$('bStock').onclick=()=>{stockView=null;sellArm=null;renameId=null;renderStock();$('stock').classList.add('open');$('stockPanel').scrollTop=0};
+$('sClose').onclick=()=>$('stock').classList.remove('open');
+$('stock').onclick=e=>{if(e.target.id==='stock')$('stock').classList.remove('open')};
+
+let toastT;
+function toast(msg){const e=$('toast');e.textContent=msg;e.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('show'),2200)}
+
+function pick(sx,sy){
+  const wx=(sx-W/2)/z+cam.x,wy0=(sy-H/2)/z+cam.y;
+  for(const off of [EL,0]){const wy=wy0+off,gx=Math.round((wx/(TW/2)+wy/(TH/2))/2),gy=Math.round((wy/(TH/2)-wx/(TW/2))/2),t=Sim.tile(gx,gy);if(t&&(off===0||t.t!=='water'))return t}
+  return null;
+}
+function tap(t){
+  if(!t)return;
+  if(mode==='build'){const r=Sim.place(t.x,t.y);if(r.ok){toast(`Swim ${r.peg} built`);save();if(Sim.s.swims.length>=MAX_SWIMS)mode='look'}else toast(r.why)}
+  else if(mode==='remove'){const r=Sim.remove(t.x,t.y);if(r.ok){toast(`Swim ${r.w.peg} removed · ${money(SWIM_COST/2)} back`);save()}else toast(r.why)}
+  else sel=(sel&&sel.x===t.x&&sel.y===t.y)?null:t;
+  info();
+}
+const ptr=new Map();let pinch=null,multi=false;
+cv.addEventListener('pointerdown',e=>{camGoal=null;cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY});if(ptr.size>=2){multi=true;const [a,b]=[...ptr.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z}}});
+cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptr.size===1&&!multi){cam.x-=dx/z;cam.y-=dy/z;clampCam()}
+  else if(ptr.size===2&&pinch){const [a,b]=[...ptr.values()];setZoom(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d)}});
+function up(e){const p=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(ptr.size<2)pinch=null;
+  if(p&&!multi&&e.type==='pointerup'&&Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<8){const q=poacherScreen();
+    if(q&&Math.hypot(e.clientX-q[0],e.clientY-(q[1]+8*z))<Math.max(34,30*z)){Sim.chase();save();toast('You chased the poachers off!');const sw=q[2];addPop({x:sw.x,y:sw.y},'Chased off!','cash')}
+    else tap(pick(e.clientX,e.clientY))}
+  if(ptr.size===0)multi=false}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();setZoom(z*(e.deltaY<0?1.1:1/1.1))},{passive:false});
+$('zin').onclick=()=>setZoom(z*1.2);$('zout').onclick=()=>setZoom(z/1.2);
+$('speed').onclick=e=>{const b=e.target.closest('button');if(b){Sim.s.speed=+b.dataset.sp;save()}};
+$('bBuild').onclick=()=>{mode=mode==='look'?'build':'look';sel=null;info()};
+$('info').addEventListener('click',e=>{const b=e.target.closest('[data-im]');if(b){mode=b.dataset.im;sel=null;info()}});
+$('infoX').onclick=()=>{sel=null;mode='look';$('info').style.display='none'};
+$('bMenu').onclick=()=>{syncSet();$('menu').classList.add('open')};
+function syncSet(){const on=Sim.s.pauseMenus!==false;document.querySelectorAll('#setPause button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===on))}
+$('setPause').onclick=e=>{const b=e.target.closest('button');if(!b)return;Sim.s.pauseMenus=b.dataset.v==='1';syncSet();save()};
+$('mClose').onclick=()=>$('menu').classList.remove('open');
+function openLake(){$('menu').classList.remove('open');$('lakeIn').value=Sim.lakeName();$('lakeDlg').classList.add('open');$('lakeIn').focus();$('lakeIn').select()}
+$('lakeName').onclick=openLake;$('mLake').onclick=openLake;
+$('lakeCancel').onclick=()=>$('lakeDlg').classList.remove('open');
+$('lakeForm').onsubmit=e=>{e.preventDefault();const r=Sim.renameLake($('lakeIn').value);if(!r.ok){toast(r.why);return}$('lakeDlg').classList.remove('open');save();info();toast(`Renamed to ${r.name}`)};
+$('mCentre').onclick=()=>{centre();$('menu').classList.remove('open')};
+$('mNew').onclick=()=>{$('menu').classList.remove('open');$('confirm').classList.add('open')};
+$('cNo').onclick=()=>$('confirm').classList.remove('open');
+$('cYes').onclick=()=>{Sim.s=Sim.fresh();Sim.gen(Sim.s.seed);buildObjs();initShadows();sel=null;mode='look';save();$('confirm').classList.remove('open');info();toast('New game started')};
+addEventListener('keydown',e=>{if(e.key==='Escape'){mode='look';sel=null;$('stock').classList.remove('open');$('records').classList.remove('open');$('biz').classList.remove('open');$('lake').classList.remove('open');$('inbox').classList.remove('open');$('lakeDlg').classList.remove('open');info()}if(e.key===' '&&!/INPUT/.test(document.activeElement?.tagName)){Sim.s.speed=Sim.s.speed?0:1}});
+addEventListener('resize',()=>{resize();clampCam()});
+const barRO=new ResizeObserver(()=>{document.documentElement.style.setProperty('--barH',$('bar').offsetHeight+'px');document.documentElement.style.setProperty('--hudH',document.querySelector('.hud').offsetHeight+'px')});barRO.observe($('bar'));barRO.observe(document.querySelector('.hud'));
+
+/* ================= LOOP ================= */
+Sim.s=load();if(![0,1,10,50].includes(Sim.s.speed))Sim.s.speed=1;Sim.gen(Sim.s.seed);for(const w of Sim.s.swims){const t=Sim.tile(w.x,w.y);if(t)t.tree=false}buildObjs();initShadows();resize();centre();info();
+let last=performance.now(),lastSave=0;
+function frame(ts){
+  const dt=Math.min(.1,(ts-last)/1000);last=ts;
+  if(camGoal){cam.x+=(camGoal[0]-cam.x)*Math.min(1,dt*4);cam.y+=(camGoal[1]-cam.y)*Math.min(1,dt*4);if(Math.hypot(camGoal[0]-cam.x,camGoal[1]-cam.y)<2)camGoal=null}
+  const menuPaused=Sim.s.pauseMenus!==false&&!!document.querySelector('.modal.open');
+  if(Sim.s.speed>0&&!menuPaused){
+    const ev=Sim.advance(dt*Sim.s.speed*30);
+    if(ev.length){
+      let msg=null,restock=false;
+      for(const e of ev){
+        if(e.t==='season'){const d=Sim.date();msg=`${d.season} has arrived · Year ${d.yr}`;restock=true}
+        else if(e.t==='spawn'){msg=`The carp have spawned${e.fry?`, ${e.fry} young fish survived`:''}. Weights dip for a while`;restock=true}
+        else if(e.t==='named')msg=`A ${VAR[e.f.var].n.toLowerCase()} passed ${LAKE.nameAt}lb and is now called ${e.f.name}`;
+        else if(e.t==='died'){msg=`${fishName(e.f)} (${fmtLb(e.f.lb)}) has died`;restock=true}
+        else if(e.t==='arrive'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg);if(sw)addPop(sw,`${e.a.name} · +£${e.fee}`,'cash')}
+        else if(e.t==='leave'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg);if(sw)addPop(sw,'',e.n?'happy':'sad')}
+        else if(e.t==='expired'&&e.bad)msg=`${e.q.name} wasn't answered in time and left a bad review`;
+        else if(e.t==='hungry')msg=`3 days until your carp start starving. Feed them in Stock`;
+        else if(e.t==='starving')msg='Your carp are starving! Set a feeding programme in Stock';
+        else if(e.t==='o2')msg=e.lvl===1?'Oxygen is dropping at night. Check the Lake screen':'Oxygen is low! Your carp are gasping at the surface';
+        else if(e.t==='o2dead'){msg='Carp are dying from lack of oxygen!';restock=true}
+        else if(e.t==='otterSigns')msg='Otter prints found by a gap in the fence';
+        else if(e.t==='otterIn')msg='An otter is getting into the lake at night';
+        else if(e.t==='otterKill'){msg=`An otter killed ${fishName(e.f)} (${fmtLb(e.f.lb)})`;restock=true}
+        else if(e.t==='tree')msg='A tree has come down on the fence';
+        else if(e.t==='poached'){msg=`Poachers took ${e.taken.map(f=>fishName(f)).join(' and ')} overnight`;restock=true}
+        else if(e.t==='tip'){msg='A suspicious car has been seen in the car park';if(Sim.s.speed>1)Sim.s.speed=1}
+        else if(e.t==='raidStart'){msg=Sim.s.sec.cctv?'CCTV alert: poachers on the bank! Tap them to chase them off':'Poachers on the bank! Tap them to chase them off';if(Sim.s.speed>1)Sim.s.speed=1;const [gx,gy]=iso(e.raid.x,e.raid.y);camGoal=[gx,gy-EL]}
+        else if(e.t==='poachCaught')msg='Your bailiff caught poachers in the night';
+        else if(e.t==='quit')msg="Your receptionist quit. They weren't being paid";
+        else if(e.t==='noshow'){const sw=Sim.s.swims.find(w=>w.peg===e.b.peg);if(sw)addPop(sw,`${e.b.name} didn't show`,'info')}
+        else if(e.t==='catch'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg),nm=e.f.name;
+          if(sw)addPop(sw,`${nm?nm+' ':''}${fmtLb(e.rec.lb)}`,e.isRec?'rec':'fish');
+          if(e.first)msg=`First carp on the bank: ${fishName(e.f)}, ${fmtLb(e.rec.lb)}, to ${e.a.name}`;
+          else if(e.isRec)msg=`New lake record! ${fishName(e.f)} at ${fmtLb(e.rec.lb)} to ${e.a.name}`;
+          else if(nm)msg=`${nm} is out at ${fmtLb(e.rec.lb)} to ${e.a.name} on peg ${e.a.peg}`}
+      }
+      if(ts-lastSave>2000||ev.some(e=>e.t==='day')){save();lastSave=ts}
+      if(msg)toast(msg);if(restock)initShadows();if(stockOpen()&&renameId==null)renderStock();if(recOpen())renderRecords();if(bizOpen()&&ev.some(e=>e.t==='day'||e.t==='booked'||e.t==='arrive'||e.t==='request'))renderBiz();if(lakeOpen()&&ts-lastLakeR>800){lastLakeR=ts;renderLake()}if(inboxOpen()&&ev.some(e=>e.t!=='catch'))renderInbox();if(mode==='look'&&$('info').style.display!=='none')info();
+    }
+    moveShadows(dt,Sim.cond().tf);moveOtter(dt);
+  }
+  $('bLake').classList.toggle('alert',lakeAlert());badge();tickPops(dt);Env=makeEnv();weatherFx(dt);draw(ts/1000);hud();requestAnimationFrame(frame);
+}
+window.fisheryDebug={Sim,save,carpSVG};
+requestAnimationFrame(frame);
+}
+</script>
+</body></html>
