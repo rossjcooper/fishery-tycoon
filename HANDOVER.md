@@ -6,14 +6,14 @@ Give this file and `index.html` to Claude on the new account and say:
 ## What it is
 An isometric carp fishery management game that runs in the browser. You run a UK-style carp lake: build swims, grow carp, take bookings and set prices, chase lake records, and fight off oxygen crashes, otters and poachers. It's built for playing on a phone.
 
-The whole game is one self-contained file, `index.html`. It's plain HTML, CSS and canvas JavaScript, with no build step and no libraries. The only outside resource is Google Fonts (Baloo 2 and Inter), and it falls back to system fonts if those don't load. Saves go to `localStorage`, under the key `fishery-tycoon-m0`, with save-format versions v1 to v6 that upgrade automatically.
+The whole game is one self-contained file, `index.html`. It's plain HTML, CSS and canvas JavaScript, with no build step and no libraries. The only outside resource is Google Fonts (Baloo 2 and Inter), and it falls back to system fonts if those don't load. Saves go to `localStorage`, under the key `fishery-tycoon-m0`, with save-format versions v1 to v7 that upgrade automatically. (v7 added hidden stock: a v6 save is upgraded with every fish already known, as if just netted.)
 
 The owner plans to host it on GitHub Pages in a public repo called `fishery-tycoon`, so they can commit and push updates. That repo hasn't been created yet.
 
 ## How the code is laid out (inside index.html)
 - **Constants:** varieties, names, feed levels, stock packs, ticket prices, weather tables, security items, and helpers (`money`, `fmtLb`, `rng`).
 - **`Sim` object:** game rules only, no drawing. It's testable in Node by cutting the script at `/* ================= VIEW`.
-  - Key methods: `fresh`, `init*` (state and migrations), `gen` (map), `advance(mins)` (an hourly loop that calls `hourly` and `daily`), `daily`, `hourly`, `weather`, `heat`, `oxygen`, `otterNight`, `poachCheck`, `raidEnd`, `chase`, `hook` (catches), `arrive`, `depart`, `accept`, `decline`, `pay(v,cat)` (money goes through a ledger), `buy`, `sell`, `rename`, `repair`, `buyAer`, `buySec`.
+  - Key methods: `fresh`, `init*` (state and migrations), `gen` (map), `advance(mins)` (an hourly loop that calls `hourly` and `daily`), `daily`, `hourly`, `weather`, `heat`, `oxygen`, `otterNight`, `poachCheck`, `raidEnd`, `chase`, `hook` (catches), `sight` (the player learns a fish's weight), `known`, `net`, `netPlan`, `isClosed`, `arrive`, `depart`, `accept`, `decline`, `pay(v,cat)` (money goes through a ledger), `buy`, `sell`, `rename`, `repair`, `buyAer`, `buySec`.
 - **VIEW:** the isometric canvas renderer.
   - Water tiles are drawn first, then fish shadows, ripples, aerators, the otter and gasping bubbles, then land tiles. After that, all objects (trees, hut, fence pieces, swims, bivvies) are depth-sorted by x+y and drawn back to front.
   - Weather particles, lighting, the night overlay, bivvy glows and the poacher torch are drawn in screen space.
@@ -36,6 +36,13 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
   - Carp over 22lb get an automatic name, and the player can rename them.
   - Each fish has an SVG portrait (anatomically drawn carp, a different look for each variety), a weight graph (weighed every 10 days) and a capture history.
   - On the map, fish show as top-down carp shadows with smoothly swishing tails.
+- **Hidden stock and netting:**
+  - The player doesn't see what's in the lake. Each fish has `seen` ([day, lb] at its last sighting), `obs` (all sightings, which drive the weight graph), `how` (net, catch or stocked) and `seenHp`. Fish without `seen` are unknown. The true `lb`/`hist` still drive the simulation.
+  - A fish becomes known when it's caught (catch reports), when the player stocks it, or when the lake is netted. Fry born in the lake are unknown until then, and the spawn toast no longer says how many survived.
+  - **Net the lake** (Stock screen): £200 (ledger category "Netting") and the lake closes for 24 hours from now (`s.closed={from,until}` in absolute hours). Before confirming, the card lists who'll be hit: anglers on the bank are sent home with a refund (−1 rep each), bookings overlapping the closure are cancelled (−0.5 rep each), and requests for those dates are turned down. During the closure no requests are generated for it, there are no walk-ins, and `accept` refuses dates that overlap it. Netting stresses the fish a little (+0.25 wariness, −1% health). Results go to the inbox and every fish is marked as seen.
+  - The Stock screen shows only known fish, at their last-seen weight with "Netted/Caught/Stocked N days ago". The stocking meter and the map's info panel use known fish only. The map shows shadows for a random ~60% of the fish, so it hints at the stock without counting it.
+  - Carp are only named (auto or by the player) once they've been *seen* at 22lb or more, so an unseen big fish stays unnamed (and doesn't raise poaching risk) until it's caught or netted.
+  - New games start with 7 to 10 carp (random per game via `s.stockSeed`; the map seed stays fixed). At most one is over 22lb (60% of games have one); the rest are 2 to 21lb.
 - **Feeding:**
 
   | Level | Cost | Growth | Spawning | Bites |
@@ -85,10 +92,12 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - Builds should be checked in headless Chrome or Playwright screenshots, and balance by simulating years in Node.
 
 ## Balance notes (from simulated years, 6 swims)
-- Default prices bring in about £4–5k profit a year at about 2.5–3 stars, from about 300 visits and about 250–300 catches a year. Roughly half of all sessions blank.
+- Default prices bring in about £4–5k profit a year at about 2.5–3 stars, from about 300 visits and about 250–300 catches a year, *if the player stocks the lake* (the `stock` policy: net on day 1, then 2 Singles + 2 Doubles packs, about £3.7k). Roughly 55–60% of sessions blank.
+- A player who never stocks (the `tend` policy) still gets about 220–300 visits a year and £3.5–4.5k profit from the 7–10 starting fish, but blanks run at 60–70% and reputation drifts to around 1.5–2.5 stars. So new games aren't starved, but stocking pays.
+- Because starting stock is small, two numbers were retuned for hidden stock: bite density is now `min(1.2, sqrt(fish/25))` (was `sqrt(fish/40)`), and lake appeal reaches full strength at 10 carp of 2lb+ (was 20).
 - New games start with one aerator (on Auto). Without one, the first summer heatwave killed about 27 of 36 fish and reputation fell to zero within a year.
-- Angler demand is scaled by the lake's appeal: stock (carp of 2lb or more, full appeal at 20+) times reputation (full appeal at 21 or more out of 100). A tended lake is unaffected; a neglected one stops earning, so cash drifts down by its feed and power costs instead of rising.
-- Run `node tools/balance-sim.js index.html tend 4` (policies: tend, accept, neglect) to simulate years headlessly.
+- Angler demand is scaled by the lake's appeal: stock (carp of 2lb or more, full appeal at 10+) times reputation (full appeal at 21 or more out of 100). A tended lake is unaffected; a neglected one stops earning, so cash drifts down by its feed and power costs instead of rising.
+- Run `node tools/balance-sim.js index.html tend 4 [stock seed]` (policies: tend, stock, accept, neglect) to simulate years headlessly.
 - A receptionist costs about £3k a year.
 
 ## Next steps (agreed roadmap)

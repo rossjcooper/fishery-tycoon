@@ -185,13 +185,14 @@ const WEATHER={
   Spring:[['Showers',.3],['Rain',.1],['Cloudy',.2],['Windy',.1],['Sunny',.3]],
   Summer:[['Sunny',.5],['Cloudy',.2],['Showers',.15],['Rain',.05],['Windy',.1]],
   Autumn:[['Rain',.2],['Showers',.2],['Cloudy',.2],['Fog',.12],['Windy',.15],['Sunny',.13]]};
+const NET={cost:200,hours:24};
 const AER={cost:600,max:3,run:.5},SEC={gate:{n:'Locked gate',cost:300,mult:.75},cctv:{n:'CCTV cameras',cost:1200,mult:.5}},BAILIFF=40,FENCE_GAP=25;
 const SIDES=['North','East','South','West'];
 const satDO=T=>14.62-.3898*T+.006969*T*T-.00005896*T*T*T;
 const ANG_FIRST=['Dave','Steve','Gaz','Mick','Lee','Tom','Jack','Rob','Paul','Chris','Sam','Ben','Kev','Andy','Dan','Mark','Pete','Rich','Jo','Emma','Sophie','Kate','Al','Terry','Nick','Wayne','Jamie','Ollie','Craig','Shaun','Lou','Bex'];
 const TICKETS={day:{n:'Day ticket',price:15},h24:{n:'24-hour session',price:25},h48:{n:'48-hour session',price:45}};
 const BASE_PRICE={day:15,h24:25,h48:45},NIGHTS={day:1,h24:1,h48:2},DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],RECEPTION=25;
-const CATS={tickets:'Ticket sales',fishSales:'Fish sold',feed:'Feeding',bills:'Rates, insurance and upkeep',staff:'Staff wages',equipment:'Equipment',power:'Aerator power',repairs:'Fence repairs',stocking:'New stock',building:'Building'};
+const CATS={tickets:'Ticket sales',fishSales:'Fish sold',feed:'Feeding',bills:'Rates, insurance and upkeep',staff:'Staff wages',equipment:'Equipment',power:'Aerator power',repairs:'Fence repairs',stocking:'New stock',netting:'Netting',building:'Building'};
 const SEASON_DEMAND=[.55,.8,.6,.25],WX_BITE={Sunny:.85,Cloudy:1.2,Showers:1.2,Rain:1.15,Windy:1.2,Fog:1};
 const todBite=h=>(h>=4&&h<9)||(h>=18&&h<22)?1.6:(h>=22||h<4)?1.1:(h>=11&&h<16)?.6:1;
 const speedIcon=sp=>{const c=sp?'#8be07a':'#ff7b39',t=(x)=>`<path d="M${x} 3l${sp===1?10:7} 7-${sp===1?10:7} 7z" fill="${c}"/>`;
@@ -205,23 +206,47 @@ const tempF=T=>T<8?0:T<22?(T-8)/14:T<=26?1:Math.max(0,1-(T-26)/6);
 /* ================= SIM: game state and rules, no drawing ================= */
 const Sim={
   map:null,s:null,
-  fresh(){const s={v:6,seed:20261128,min:360,day:0,money:5000,speed:1,swims:[]};s.aer={n:1,mode:'auto',on:false};this.initStock(s);this.initAnglers(s);this.initBiz(s);this.initLake(s);return s},
+  fresh(){const s={v:7,seed:20261128,stockSeed:Math.random()*2**31|0,min:360,day:0,money:5000,speed:1,swims:[]};s.aer={n:1,mode:'auto',on:false};this.initStock(s);this.initAnglers(s);this.initBiz(s);this.initLake(s);return s},
   initLake(s){const r=rng(s.seed+77);s.water=s.water||{do:8.5,algae:.2,hist:[],low:8.5,alert:0};s.aer=s.aer||{n:0,mode:'auto',on:false};
     s.fence=s.fence||Array.from({length:16},()=>Math.round(40+r()*55));s.otter=s.otter||{state:'none',seg:-1,quiet:0};s.sec=s.sec||{gate:false,cctv:false,bailiff:false};s.poachWarn=s.poachWarn??-99;s.incidents=s.incidents||[]},
   initBiz(s){s.prices=s.prices||{...BASE_PRICE};s.peakPct=s.peakPct??20;s.bookings=s.bookings||[];s.ledger=s.ledger||{};s.reviews=s.reviews||[];s.requests=s.requests||[];s.inbox=s.inbox||[];s.autoAccept=s.autoAccept??false;s.nextMsg=s.nextMsg||1},
   initAnglers(s){s.rep=s.rep??30;s.anglers=s.anglers||[];s.nextAngler=s.nextAngler||1;s.records=s.records||{big:null,vars:{},top:[],log:[]};s.stats=s.stats||{}},
   initStock(s){
-    const r=rng(s.seed+5);s.fish=[];s.nextFish=1;s.feed=1;s.spawnYr=0;
-    for(const [n,a,b] of [[1,26,28],[3,19,23],[12,12,19],[15,6,12],[5,2,5]])
-      for(let i=0;i<n;i++){const lb=a+r()*(b-a);this.mkFish(s,r,lb,Math.max(lb*1.12,20+r()*12),'Came with the lake')}
+    // The lake comes with up to 10 carp the player hasn't seen. At most one is big enough to name (LAKE.nameAt).
+    const r=rng((s.stockSeed??s.seed)+5);s.fish=[];s.nextFish=1;s.feed=1;s.spawnYr=0;s.lastNet=null;s.closed=null;
+    const n=7+(r()*4|0),sizes=[r()<.6?LAKE.nameAt+r()*5:16+r()*5.5,13+r()*6,11+r()*7,8+r()*6,7+r()*6,6+r()*5,4+r()*5,3+r()*4,2+r()*3,2+r()*3];
+    for(let i=0;i<n;i++){const lb=sizes[i];this.mkFish(s,r,lb,Math.max(lb*1.12,20+r()*12),'Came with the lake')}
   },
   mkFish(s,r,lb,pot,src,age){
     const vs=['common','common','common','mirror','mirror','mirror','linear','leather','fully','ghost'];
     const f={id:s.nextFish++,name:'',var:vs[r()*vs.length|0],sex:r()<.5?'F':'M',age:age??Math.max(1,1.5+lb/2.4+(r()-.5)*3),lb,pot,health:1,stocked:s.day,src,hist:[[s.day,+lb.toFixed(2)]]};
-    s.fish.push(f);this.nameCheck(s,f);return f;
+    s.fish.push(f);return f;
   },
-  nameCheck(s,f){
-    if(f.name||f.lb<LAKE.nameAt)return false;
+  // What the player knows: f.seen=[day,lb] is the last sighting, f.obs the sightings over time. Unseen fish have no f.seen.
+  sight(f,lb,how){const s=this.s;f.seen=[s.day,+lb.toFixed(2)];f.how=how;f.seenHp=f.health;f.obs=f.obs||[];const o=f.obs[f.obs.length-1];if(o&&o[0]===s.day)o[1]=f.seen[1];else f.obs.push([s.day,f.seen[1]]);if(f.obs.length>40)f.obs.shift();return this.nameCheck(s,f,lb)},
+  known(){return this.s.fish.filter(f=>f.seen)},
+  now(){return this.s.day*24+Math.floor(this.s.min/60+1e-9)},
+  isClosed(t=this.now()){const c=this.s.closed;return !!c&&t>=c.from&&t<c.until},
+  span(q){const st=q.day*24+(q.hour??8);return[st,q.type==='day'?q.day*24+18:(q.day+NIGHTS[q.type])*24+9]},
+  hitsClosure(q,c=this.s.closed){if(!c)return false;const [a,b]=this.span(q);return a<c.until&&b>c.from},
+  netPlan(){const s=this.s,now=this.now(),c={from:now,until:now+NET.hours};
+    return{c,bookings:s.bookings.filter(b=>this.hitsClosure(b,c)),anglers:s.anglers.slice(),requests:s.requests.filter(q=>this.hitsClosure(q,c))}},
+  net(){
+    const s=this.s;if(this.isClosed())return{ok:false,why:'The lake is already closed for netting'};
+    if(s.money<NET.cost)return{ok:false,why:'Not enough money'};
+    const P=this.netPlan();this.pay(-NET.cost,'netting');s.closed=P.c;s.lastNet=s.day;
+    for(const a of P.anglers){this.pay(-a.fee,'tickets');s.rep=Math.max(0,s.rep-1)}
+    s.anglers=[];
+    s.bookings=s.bookings.filter(b=>!P.bookings.includes(b));s.rep=Math.max(0,s.rep-.5*P.bookings.length);
+    s.requests=s.requests.filter(q=>!P.requests.includes(q));
+    const named=[];for(const f of s.fish){if(this.sight(f,f.lb,'net'))named.push(f);f.wary=Math.min(.85,(f.wary||0)+.25);f.health=Math.max(0,f.health-.01)}
+    const n=s.fish.length,tot=s.fish.reduce((a,f)=>a+f.lb,0),big=s.fish.reduce((m,f)=>!m||f.lb>m.lb?f:m,null);
+    const sent=P.anglers.length,cx=P.bookings.length;
+    this.msg(`Netting survey: ${n?`${n} carp, ${Math.round(tot)}lb in all. The biggest was ${fishName0(big)} at ${fmtLb(big.lb)}.`:'the nets came back empty. There are no carp in the lake.'}${named.length?` Big enough to name: ${named.map(f=>f.name).join(', ')}.`:''}${sent?` ${sent} angler${sent>1?'s were':' was'} sent home with a refund.`:''}${cx?` ${cx} booking${cx>1?'s were':' was'} cancelled.`:''}`,'net');
+    return{ok:true,n,tot,named,sent,cancelled:cx,declined:P.requests.length};
+  },
+  nameCheck(s,f,lb=f.lb){
+    if(f.name||lb<LAKE.nameAt)return false;
     const used=new Set(s.fish.map(x=>x.name)),free=NAMES.filter(n=>!used.has(n));
     f.name=free.length?free[(f.id*7)%free.length]:`Big ${VAR[f.var].n} ${f.id}`;return true;
   },
@@ -245,7 +270,6 @@ const Sim={
       if(f.age>26)f.lb*=1-.0002*YS*(f.age-26);
       f.health=Math.max(0,Math.min(1,f.health+(c.dens<.45?-.004:.003)*YS));f.wary=Math.max(0,(f.wary||0)-.004*YS);
       if(d.yd%WEIGH===0){f.hist.push([s.day,+f.lb.toFixed(2)]);if(f.hist.length>60)f.hist.shift()}
-      if(this.nameCheck(s,f))ev.push({t:'named',f});
     }
     s.fish=s.fish.filter(f=>{const p=((f.age>28?.0006*(f.age-28):0)+(f.health<.1?.05:0))*YS+(starving?Math.min(.12,.01*(s.unfed-STARVE+1)):0);if(r()<p){ev.push({t:'died',f});return false}return true});
     if(d.si===1&&s.spawnYr!==d.yr&&c.T>=17){
@@ -259,12 +283,13 @@ const Sim={
     const s=this.s,p=PACKS.find(x=>x.id===id);if(!p)return{ok:false,why:'Unknown pack'};
     if(s.money<p.cost)return{ok:false,why:'Not enough money'};
     const r=rng(s.seed+s.day*13+s.nextFish*101);this.pay(-p.cost,'stocking');
-    for(let i=0;i<p.count;i++)this.mkFish(s,r,p.lb[0]+r()*(p.lb[1]-p.lb[0]),p.pot[0]+r()*(p.pot[1]-p.pot[0]),`Fish farm (${p.n})`);
+    for(let i=0;i<p.count;i++){const f=this.mkFish(s,r,p.lb[0]+r()*(p.lb[1]-p.lb[0]),p.pot[0]+r()*(p.pot[1]-p.pot[0]),`Fish farm (${p.n})`);this.sight(f,f.lb,'stocked')}
     return{ok:true,n:p.count};
   },
   rename(id,raw){
     const s=this.s,f=s.fish.find(x=>x.id===id);if(!f)return{ok:false,why:'That carp is gone'};
-    if(!f.name&&f.lb<LAKE.nameAt)return{ok:false,why:`Carp can be named once they reach ${LAKE.nameAt}lb`};
+    if(!f.seen)return{ok:false,why:"You haven't seen that carp yet"};
+    if(!f.name&&f.seen[1]<LAKE.nameAt)return{ok:false,why:`Carp can be named once they reach ${LAKE.nameAt}lb`};
     const nm=String(raw).replace(/\s+/g,' ').trim().slice(0,24);
     if(!nm)return{ok:false,why:'Type a name first'};
     if(s.fish.some(x=>x!==f&&x.name&&x.name.toLowerCase()===nm.toLowerCase()))return{ok:false,why:'Another carp already has that name'};
@@ -349,7 +374,7 @@ const Sim={
   pay(v,cat){const s=this.s,k=Math.floor(s.day/SEASON_LEN),L=s.ledger[k]??={};L[cat]=(L[cat]||0)+v;s.money+=v;const ks=Object.keys(s.ledger).map(Number).sort((a,b)=>a-b);while(ks.length>12)delete s.ledger[ks.shift()]},
   msg(text,kind='info'){const s=this.s;s.inbox.unshift({id:s.nextMsg++,text,kind,day:s.day,min:s.min,read:false});if(s.inbox.length>40)s.inbox.pop()},
   freePegFor(q){const s=this.s,pegs=[q.peg,...s.swims.map(w=>w.peg).filter(p=>p!==q.peg)];return pegs.find(p=>s.swims.some(w=>w.peg===p)&&!this.taken(p,q.day,q.type,q.id))},
-  accept(id){const s=this.s,q=s.requests.find(x=>x.id===id);if(!q)return{ok:false,why:'That request has gone'};const peg=this.freePegFor(q);if(peg==null)return{ok:false,why:'No swim is free for those dates'};
+  accept(id){const s=this.s,q=s.requests.find(x=>x.id===id);if(!q)return{ok:false,why:'That request has gone'};if(this.hitsClosure(q))return{ok:false,why:'The lake is closed for netting then'};const peg=this.freePegFor(q);if(peg==null)return{ok:false,why:'No swim is free for those dates'};
     s.requests=s.requests.filter(x=>x!==q);const b={...q,peg};delete b.expires;s.bookings.push(b);return{ok:true,b,moved:peg!==q.peg}},
   decline(id){const s=this.s,q=s.requests.find(x=>x.id===id);if(!q)return;s.requests=s.requests.filter(x=>x!==q)},
   incident(text,kind){this.msg(text,kind);const s=this.s;s.incidents.unshift({text,kind,day:s.day});if(s.incidents.length>30)s.incidents.pop()},
@@ -416,7 +441,7 @@ const Sim={
   priceOn(type,day){return Math.round(this.s.prices[type]*(this.isPeak(day)?1+this.s.peakPct/100:1))},
   fair(type,day){const s=this.s,big=s.fish.reduce((m,f)=>Math.max(m,f.lb),0);return BASE_PRICE[type]*(.7+s.rep/150)*(1+Math.max(0,big-20)/40)*(this.isPeak(day)?1.25:1)},
   priceFactor(type,day){return Math.max(.04,Math.min(1.6,Math.pow(this.fair(type,day)/Math.max(1,this.priceOn(type,day)),1.8)))},
-  appeal(){const s=this.s,stock=s.fish.filter(f=>f.lb>=2).length;return Math.min(1,stock/20)*Math.min(1,.15+s.rep/25)},
+  appeal(){const s=this.s,stock=s.fish.filter(f=>f.lb>=2).length;return Math.min(1,stock/10)*Math.min(1,.15+s.rep/25)},
   baseDemand(day){const d=this.date(day);return SEASON_DEMAND[d.si]*(.55+this.s.rep/100)*(d.wk?1.4:.85)*this.appeal()},
   pickType(r,day){const si=this.date(day).si,q=r();return si===3?(q<.7?'day':'h24'):si===1?(q<.3?'day':q<.65?'h24':'h48'):(q<.45?'day':q<.8?'h24':'h48')},
   covers(startDay,type,day){return day>=startDay&&day<startDay+NIGHTS[type]},
@@ -425,14 +450,14 @@ const Sim={
   hourly(ev){
     const s=this.s,h=Math.round(s.min/60)%24,now=s.day*24+h,w=this.weather(),d=this.date();
     s.anglers=s.anglers.filter(a=>{if(now<a.leave)return true;this.depart(a,ev,d);return false});
-    const r=rng(s.seed+now*7919);
+    const r=rng(s.seed+now*7919);if(s.closed&&now>=s.closed.until){s.closed=null;ev.push({t:'reopen'})}
     if(h===12)s.bookings=s.bookings.filter(b=>{if(b.day>s.day&&r()<.02){ev.push({t:'cancel',b});this.yearStats().cancels++;this.msg(`${b.name} cancelled peg ${b.peg} on ${DOW[b.day%7]}, ${this.date(b.day).season} ${this.date(b.day).sd}.`,'cancel');return false}return true});
     s.requests=s.requests.filter(q=>{if(now<q.expires&&q.day>s.day)return true;
       const bad=r()<.7;this.msg(`${q.name}'s booking request wasn't answered in time and was cancelled.${bad?' They left a bad review.':''}`,'expired');
       if(bad){const pick=a=>a[r()*a.length|0];s.reviews.unshift({name:q.name,stars:r()<.6?1:2,text:pick(['Asked to book and never heard back. Went elsewhere.','Sent a booking request days ago. No reply. Poor.','Couldn\'t get an answer about a swim. Won\'t bother again.','Nobody replied to my booking. Shocking service.']),day:s.day,peg:q.peg,missed:true});if(s.reviews.length>30)s.reviews.pop()}
       s.rep=Math.max(0,s.rep-(bad?1.2:.2));this.yearStats().missed=(this.yearStats().missed||0)+1;ev.push({t:'expired',q,bad});return false});
     if(h>=8&&h<=20)for(let D=s.day+1;D<=s.day+10;D++)for(const sw of s.swims){
-      const type=this.pickType(r,D);if(this.taken(sw.peg,D,type))continue;
+      const type=this.pickType(r,D);if(this.taken(sw.peg,D,type))continue;if(s.closed&&this.hitsClosure({day:D,type,hour:8}))continue;
       if(r()<this.baseDemand(D)*this.priceFactor(type,D)*.12/13){const q={id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:D,type,fee:this.priceOn(type,D),hour:8+(r()*4|0),value:this.fair(type,D)/Math.max(1,this.priceOn(type,D)),expires:Math.min(now+36,D*24)};
         if(s.autoAccept){s.bookings.push(q);delete q.expires;ev.push({t:'booked',b:q})}else{s.requests.push(q);ev.push({t:'request',q})}}
     }
@@ -442,13 +467,13 @@ const Sim={
       if(this.anglerAt(b.peg)||r()<(w.type==='Rain'||w.snowing?.15:.05)){ev.push({t:'noshow',b});this.yearStats().noshows++;this.msg(`${b.name} didn't turn up for peg ${b.peg}.`,'noshow');continue}
       this.arrive(b,now,ev);
     }
-    if(h>=7&&h<=11)for(const sw of s.swims){
+    if(h>=7&&h<=11&&!this.isClosed(now))for(const sw of s.swims){
       if(this.anglerAt(sw.peg)||s.bookings.some(b=>b.peg===sw.peg&&b.day===s.day))continue;
       const type=r()<.7?'day':'h24';if(type==='h24'&&this.taken(sw.peg,s.day+1))continue;
       if(r()<this.baseDemand(s.day)*this.priceFactor(type,s.day)*.06*(w.type==='Rain'||w.snowing?.4:1))this.arrive({id:s.nextAngler++,...this.newAngler(r),peg:sw.peg,day:s.day,type,fee:this.priceOn(type,s.day),value:this.fair(type,s.day)/Math.max(1,this.priceOn(type,s.day)),walkin:true},now,ev);
     }
     this.oxygen(h,w,ev);if(s.raid&&now>=s.raid.until)this.raidEnd(ev,r);if(h===1)this.poachCheck(ev,r);if(h===2)this.otterNight(ev,r);
-    const c=this.cond(),r2=rng(s.seed+now*104729+3),wb=w.snowing?.7:WX_BITE[w.type]??1,dens=Math.sqrt(s.fish.length/40);
+    const c=this.cond(),r2=rng(s.seed+now*104729+3),wb=w.snowing?.7:WX_BITE[w.type]??1,dens=Math.min(1.2,Math.sqrt(s.fish.length/25));
     for(const a of s.anglers){const p=.075*Math.max(c.tf,.15)*todBite(h)*wb*dens*a.skill*FEED[s.feed].bite*(s.water.do<4?.3:1);if(r2()<p)this.hook(a,r2,ev)}
   },
   arrive(b,now,ev){
@@ -467,7 +492,7 @@ const Sim={
     if(isRec){R.big=rec;s.rep=Math.min(100,s.rep+3)}if(isVar)R.vars[f.var]=rec;
     R.top.push(rec);R.top.sort((x,y)=>y.lb-x.lb);if(R.top.length>10)R.top.length=10;
     R.log.unshift(rec);if(R.log.length>40)R.log.pop();this.yearStats().catches++;
-    ev.push({t:'catch',a,f,rec,isRec,first});
+    ev.push({t:'catch',a,f,rec,isRec,first});if(this.sight(f,lb,'catch'))ev.push({t:'named',f});
   },
   depart(a,ev,d){
     const s=this.s,n=a.catches.length,big=n?Math.max(...a.catches.map(c=>c.lb)):0;
@@ -485,7 +510,7 @@ const Sim={
   totals(){let w=0,max=0;for(const t of this.map)if(t.t==='water'){w++;max=Math.max(max,t.depth)}return{w,max}}
 };
 function save(){try{localStorage.setItem(KEY,JSON.stringify(Sim.s))}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.swims)){if(d.v===1){d.v=2;Sim.initStock(d)}if(d.v===2&&Array.isArray(d.fish)){const cv=x=>Math.floor(x/365)*YEAR+Math.round((x%365)/YS);d.day=cv(d.day);for(const f of d.fish){f.stocked=cv(f.stocked);f.hist=f.hist.map(([x,w])=>[cv(x),w])}d.v=3}if(d.v===3){d.v=4;Sim.initAnglers(d)}if(d.v===4){d.v=5;Sim.initBiz(d)}if(d.v===5){d.v=6;Sim.initBiz(d);Sim.initLake(d)}if(d.v===6&&Array.isArray(d.fish)&&d.records&&d.prices){Sim.initBiz(d);Sim.initLake(d);return d}}}catch(e){}return Sim.fresh()}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.swims)){if(d.v===1){d.v=2;Sim.initStock(d)}if(d.v===2&&Array.isArray(d.fish)){const cv=x=>Math.floor(x/365)*YEAR+Math.round((x%365)/YS);d.day=cv(d.day);for(const f of d.fish){f.stocked=cv(f.stocked);f.hist=f.hist.map(([x,w])=>[cv(x),w])}d.v=3}if(d.v===3){d.v=4;Sim.initAnglers(d)}if(d.v===4){d.v=5;Sim.initBiz(d)}if(d.v===5){d.v=6;Sim.initBiz(d);Sim.initLake(d)}if(d.v===6&&Array.isArray(d.fish)){for(const f of d.fish){f.seen=[d.day,+(+f.lb).toFixed(2)];f.how='net';f.seenHp=f.health;f.obs=(f.hist||[]).map(x=>[...x])}d.lastNet=null;d.closed=null;d.v=7}if(d.v===7&&Array.isArray(d.fish)&&d.records&&d.prices){Sim.initBiz(d);Sim.initLake(d);return d}}}catch(e){}return Sim.fresh()}
 
 /* ================= VIEW: isometric renderer ================= */
 const cv=$('map'),ctx=cv.getContext('2d');
@@ -703,7 +728,8 @@ function buildObjs(){pickAerPos();fenceObjs=fencePieces();staticObjs=[];for(cons
 function initShadows(){
   waterTiles=Sim.map.filter(t=>t.t==='water');deepTiles=waterTiles.filter(t=>t.depth>6);
   const r=rng(Sim.s.fish.length*17+3);
-  shadows=[...Sim.s.fish].sort((a,b)=>b.lb-a.lb).slice(0,14).map(f=>{const t=waterTiles[r()*waterTiles.length|0];return{x:t.x,y:t.y,tx:t.x,ty:t.y,lb:f.lb,sp:.35+r()*.4,ang:r()*6.28,ph:r()*6.28,v:0}});
+  const fs=[...Sim.s.fish].sort(()=>r()-.5).slice(0,Math.min(14,Math.ceil(Sim.s.fish.length*.6)));
+  shadows=fs.map(f=>{const t=waterTiles[r()*waterTiles.length|0];return{x:t.x,y:t.y,tx:t.x,ty:t.y,lb:f.lb,sp:.35+r()*.4,ang:r()*6.28,ph:r()*6.28,v:0}});
 }
 function moveShadows(dt,tf){
   for(const f of shadows){
@@ -860,11 +886,11 @@ function info(){
   if(mode==='build'||mode==='remove'){extra=`<div class="seg" style="margin-top:8px"><button data-im="build" class="${mode==='build'?'on':''}">Place</button><button data-im="remove" class="${mode==='remove'?'on':''}">Remove</button><button data-im="look">Done</button></div>`;
     if(mode==='build'){T='Build a swim';P=`Tap a green spot on the bank. £${SWIM_COST} each · ${s.swims.length} of ${MAX_SWIMS} built.`}
     else{T='Remove a swim';P=`Tap a swim to take it out. You get £${SWIM_COST/2} back.`}}
-  else if(!sel){const t=Sim.totals(),big=biggest();T=Sim.lakeName();P=`${s.fish.length} carp${big?`, the biggest is ${fishName(big)} at ${fmtLb(big.lb)}`:''}. ${s.anglers.length} angler${s.anglers.length===1?'':'s'} on the bank · ${s.swims.length} of ${MAX_SWIMS} swims built · reputation ${stars(s.rep).toFixed(1)}★.${s.swims.length?'':' Build swims so anglers can visit.'}`}
+  else if(!sel){const t=Sim.totals(),big=biggest(),kn=Sim.known().length;T=Sim.lakeName();P=`${Sim.isClosed()?`Closed for netting until ${hourLabel(s.closed.until)}. `:''}${kn?`${kn} carp you know about, the biggest is ${fishName(big)} at ${fmtLb(seenLb(big))}`:'You don\'t know what carp are in here yet. Net the lake in Stock'}. ${s.anglers.length} angler${s.anglers.length===1?'':'s'} on the bank · ${s.swims.length} of ${MAX_SWIMS} swims built · reputation ${stars(s.rep).toFixed(1)}★.${s.swims.length?'':' Build swims so anglers can visit.'}`}
   else{const t=sel,w=Sim.swimAt(t.x,t.y);
     if(w){const a=Sim.anglerAt(w.peg),dep=`Fishing into about ${Sim.fishingDepth(t.x,t.y).toFixed(1)} ft.`;
       if(a){const n=a.catches.length,best=n?Math.max(...a.catches.map(c=>c.lb)):0;T=`Swim ${w.peg} · ${a.name}`;P=`${TICKETS[a.type].n}. ${n?`${n} fish so far, best ${fmtLb(best)}.`:'No fish yet.'} ${dep}`}
-      else{const nb=s.bookings.filter(b=>b.peg===w.peg).sort((x,y)=>x.day-y.day)[0];T=`Swim ${w.peg}`;P=`Empty. ${nb?`Next booking: ${nb.name}, ${DOW[nb.day%7]} ${Sim.date(nb.day).season} ${Sim.date(nb.day).sd}.`:'No bookings yet.'} ${dep}`}}
+      else{const nb=s.bookings.filter(b=>b.peg===w.peg).sort((x,y)=>x.day-y.day)[0];T=`Swim ${w.peg}`;P=`${Sim.isClosed()?'Closed for netting.':'Empty.'} ${nb?`Next booking: ${nb.name}, ${DOW[nb.day%7]} ${Sim.date(nb.day).season} ${Sim.date(nb.day).sd}.`:'No bookings yet.'} ${dep}`}}
     else if(t.t==='water'){T=t.reed?'Reedy margin':'Open water';P=`${t.depth.toFixed(1)} ft deep.${t.reed?' Carp like to patrol the reeds.':t.depth>7?' One of the deepest areas, where carp sit out the winter.':''}`}
     else if(t.hut){T='Fishery hut';P='Your office. The tackle shop and café come later.'}
     else if(t.island){T='Island';P='Overhanging trees give the fish cover. No swims here.'}
@@ -878,11 +904,15 @@ function info(){
 /* ---------- stock screen ---------- */
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fishName=f=>f.name||`${VAR[f.var].n} no. ${f.id}`;
-const biggest=()=>Sim.s.fish.reduce((a,f)=>!a||f.lb>a.lb?f:a,null);
+const seenLb=f=>f.seen?f.seen[1]:f.lb;
+const biggest=()=>Sim.known().reduce((a,f)=>!a||seenLb(f)>seenLb(a)?f:a,null);
+const agoLabel=day=>{const n=Sim.s.day-day;return n<=0?'today':n===1?'yesterday':`${n} days ago`};
+const seenLabel=f=>`${f.how==='catch'?'Caught':f.how==='stocked'?'Stocked':'Netted'} ${agoLabel(f.seen[0])}`;
+const hourLabel=t=>{const d=Math.floor(t/24),h=t%24,when=d===Sim.s.day?'today':d===Sim.s.day+1?'tomorrow':dayLabel(d);return `${String(h).padStart(2,'0')}:00 ${when}`};
 const potGrade=p=>p>=30?'Elite':p>=26?'High':p>=22?'Good':'Modest';
 const dayLabel=day=>{const d=Sim.date(day);return `${d.season} ${d.sd}, Yr ${d.yr}`};
 function activity(c){return c.T>26?'Stressed by the heat':c.tf===0?'Dormant, not feeding':c.tf<.35?'Feeding slowly':c.tf<.75?'Feeding':'Feeding hard'}
-function trendOz(f){const h=f.hist;let i=h.length-1;if(i>0&&h[i][0]===Sim.s.day)i--;if(i<0||h[i][0]===Sim.s.day)return null;return Math.round((f.lb-h[i][1])*16)}
+function trendOz(f){const h=f.obs||[];if(h.length<2)return null;return Math.round((h[h.length-1][1]-h[h.length-2][1])*16)}
 function shadeHex(h,k){const n=parseInt(h.slice(1),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(k<0?v*(1+k):v+(255-v)*k));return '#'+c.map(v=>v.toString(16).padStart(2,'0')).join('')}
 function carpSVG(f,w){
   const v=VAR[f.var],r=rng(f.id*7919+3),k=Math.min(1,f.lb/30),top=25-k*7,bel=57+k*6,id='c'+f.id+'w'+w;
@@ -920,60 +950,66 @@ function carpSVG(f,w){
 <path d="M151 46.5q-4 3-8 1.8" stroke="#3a2614" stroke-width="1.1" fill="none"/>
 <path d="M147.5 48.5q2.5 5-1.5 9M143.5 48.6q-.5 3.5-3.5 5.5" stroke="${shadeHex(col,-.4)}" stroke-width="1" fill="none" stroke-linecap="round"/></svg>`;
 }
-let stockView=null,sortBy='lb',sellArm=null,renameId=null;
-const SORTS={lb:['Weight',(a,b)=>b.lb-a.lb],name:['Name',(a,b)=>fishName(a).localeCompare(fishName(b))],age:['Age',(a,b)=>b.age-a.age],new:['Newest',(a,b)=>b.stocked-a.stocked||b.id-a.id]};
+let stockView=null,sortBy='lb',sellArm=null,renameId=null,netArm=false;
+const SORTS={lb:['Weight',(a,b)=>seenLb(b)-seenLb(a)],name:['Name',(a,b)=>fishName(a).localeCompare(fishName(b))],age:['Age',(a,b)=>b.age-a.age],new:['Newest',(a,b)=>b.stocked-a.stocked||b.id-a.id]};
 function seg(act,cur,opts){return `<div class="seg">${opts.map(([v,l])=>`<button data-act="${act}" data-v="${v}" class="${String(v)===String(cur)?'on':''}">${l}</button>`).join('')}</div>`}
 function renderStock(){
   const s=Sim.s,c=Sim.cond(),b=$('sBody');
-  if(stockView!=null){const f=s.fish.find(x=>x.id===stockView);if(f){b.innerHTML=detailHTML(f);requestAnimationFrame(()=>drawGraph(f));const ip=$('rnIn');if(ip){ip.focus();ip.select()}return}stockView=null}
-  const big=biggest(),st=c.ratio<.6?['Comfortable','#8be07a']:c.ratio<.85?['Busy','#f2c14e']:['Overstocked','#ff7a66'];
+  if(stockView!=null){const f=s.fish.find(x=>x.id===stockView&&x.seen);if(f){b.innerHTML=detailHTML(f);requestAnimationFrame(()=>drawGraph(f));const ip=$('rnIn');if(ip){ip.focus();ip.select()}return}stockView=null}
+  const kn=Sim.known(),big=biggest(),kbio=kn.reduce((a,f)=>a+seenLb(f),0),kratio=kbio/LAKE.acres/(LAKE.carry*(1+.3*s.feed)),st=!kn.length?['Unknown','#b8cbbd']:kratio<.6?['Comfortable','#8be07a']:kratio<.85?['Busy','#f2c14e']:['Overstocked','#ff7a66'];
   const speed=c.tf*FEED[s.feed].food*Math.min(1,c.dens),sp=speed===0?'None':speed<.35?'Slow':speed<.7?'Steady':'Fast';
-  const fish=[...s.fish].sort(SORTS[sortBy][1]),rank=new Map([...s.fish].sort((a,b)=>b.lb-a.lb).map((f,i)=>[f.id,i+1]));
+  const fish=[...kn].sort(SORTS[sortBy][1]),rank=new Map([...kn].sort((a,b)=>seenLb(b)-seenLb(a)).map((f,i)=>[f.id,i+1]));
+  const closed=Sim.isClosed(),P=netArm&&!closed?Sim.netPlan():null,netWhen=s.lastNet==null?'Never netted':`Last netted ${agoLabel(s.lastNet)}`;
   b.innerHTML=`<div class="tiles">
-<div class="tile"><b>${s.fish.length} carp</b><span>${Math.round(c.bio)} lb in total</span></div>
-<div class="tile"><b>${big?fmtLb(big.lb):'None'}</b><span>Biggest${big?': '+esc(fishName(big)):''}</span></div>
+<div class="tile"><b>${kn.length?kn.length+' carp':'None seen'}</b><span>${kn.length?`Known so far · about ${Math.round(kbio)} lb`:'Net the lake to find out'}</span></div>
+<div class="tile"><b>${big?fmtLb(seenLb(big)):'Unknown'}</b><span>Biggest${big?' known: '+esc(fishName(big)):' known carp'}</span></div>
 <div class="tile"><b>${Math.round(c.T)}° water</b><span>${activity(c)}</span></div>
 <div class="tile"><b>${sp}</b><span>Growth right now</span></div></div>
-<h4>Stocking level</h4><div class="tile"><b style="color:${st[1]}">${st[0]}</b><div class="meter"><i style="width:${Math.min(100,c.ratio/1.1*100).toFixed(0)}%;background:${st[1]}"></i></div><span>${Math.round(c.per)} lb per acre. More fish means more bites, but crowded fish grow slowly and can get ill. Feeding raises how much the lake can hold.</span></div>
+<h4>Net the lake</h4><div class="tile" style="${closed?'border:2px solid #f2c14e':''}">${closed?`<b style="color:#f2c14e">Closed for netting</b><span>The lake reopens at ${hourLabel(s.closed.until)}. Results are in your inbox.</span>`
+:P?`<b style="color:#ff9a8a">Close the lake for ${NET.hours} hours?</b><span>Netting costs ${money(NET.cost)} and shows you every carp in the lake. No one can fish until ${hourLabel(P.c.until)}.</span>
+${P.anglers.length||P.bookings.length||P.requests.length?`<ul class="note" style="margin:8px 0 0;padding-left:18px">${P.anglers.length?`<li>${P.anglers.length} angler${P.anglers.length>1?'s':''} on the bank will be sent home and refunded (${P.anglers.map(a=>esc(a.name)).join(', ')}).</li>`:''}${P.bookings.length?`<li>${P.bookings.length} booking${P.bookings.length>1?'s':''} will be cancelled: ${P.bookings.map(q=>`${esc(q.name)}, peg ${q.peg}, ${sessionLabel(q)}`).join('; ')}.</li>`:''}${P.requests.length?`<li>${P.requests.length} booking request${P.requests.length>1?'s':''} for those dates will be turned down.</li>`:''}</ul><span style="color:#ff9a8a">Cancelling on anglers hurts your reputation.</span>`:'<span>Nobody is booked in, so no one will be let down.</span>'}
+<div class="row2" style="margin-top:8px"><button data-act="netgo" class="danger" ${s.money<NET.cost?'disabled':''}>${s.money<NET.cost?'Not enough money':`Net the lake · ${money(NET.cost)}`}</button><button data-act="netcancel">Cancel</button></div>`
+:`<b style="font-size:17px">${netWhen}</b><span>You only know about carp you've stocked or that anglers have caught. Netting gives you a snapshot of every carp in the lake. It costs ${money(NET.cost)} and closes the lake for ${NET.hours} hours, cancelling any bookings in that time.</span><button data-act="net" class="go" style="margin-top:8px;width:100%" ${s.money<NET.cost?'disabled':''}>Net the lake · ${money(NET.cost)}</button>`}</div>
+<h4>Stocking level</h4><div class="tile"><b style="color:${st[1]}">${st[0]}</b><div class="meter"><i style="width:${Math.min(100,kratio/1.1*100).toFixed(0)}%;background:${st[1]}"></i></div><span>${kn.length?`About ${Math.round(kbio/LAKE.acres)} lb per acre from the carp you know about.`:'You need to know what is in the lake to judge this.'} More fish means more bites, but crowded fish grow slowly and can get ill. Feeding raises how much the lake can hold.</span></div>
 <h4>Feeding programme</h4>${seg('feed',s.feed,FEED.map((f,i)=>[i,`${f.n}${f.cost?' · £'+f.cost+'/day':''}`]))}
 <div class="tiles" style="margin-top:8px">${FEED.map((f,i)=>`<div class="tile" style="${s.feed===i?'outline:2px solid var(--acc)':''}"><b style="font-size:17px">${f.n}</b><span>${i===0?'No growth, fewer young fish, but carp bite more. Fish start dying after '+STARVE+' days unfed.':i===1?'Steady growth, normal spawning and bites.':'Fastest growth and most young fish, but full carp bite less.'}</span></div>`).join('')}</div>
 ${s.feed===0?`<div class="tile" style="margin-top:8px;border:2px solid ${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}"><b style="color:${(s.unfed||0)>=STARVE?'#ff7a66':'#f2c14e'}">${(s.unfed||0)>=STARVE?'Starving':`${Math.max(0,STARVE-(s.unfed||0))} days until starving`}</b><span>Unfed for ${s.unfed||0} day${s.unfed===1?'':'s'}.</span></div>`:''}
 <p class="note" style="margin-top:6px">Carp only grow when the water is above 8°, so they put on weight from spring to autumn.</p>
 <h4>Buy from the fish farm</h4><div class="packs">${PACKS.map(p=>`<div class="pack"><b>${p.n}</b><p>${p.d}</p><button data-act="buy" data-v="${p.id}" ${s.money<p.cost?'disabled':''}>Buy · ${money(p.cost)}</button></div>`).join('')}</div>
-<h4>Your carp</h4>${seg('sort',sortBy,Object.entries(SORTS).map(([k,v])=>[k,v[0]]))}
-<div class="list" style="margin-top:8px">${fish.map(f=>{const t=trendOz(f);return `<button class="row" data-act="fish" data-v="${f.id}">${carpSVG(f,84)}<span><span class="n">${rank.get(f.id)}. ${esc(fishName(f))}</span><span class="v">${VAR[f.var].n} · ${f.age<1?'under 1':Math.floor(f.age)} yrs</span></span><span class="w">${fmtLb(f.lb)}${t==null?'':`<small class="${t<0?'dn':''}">${t>=0?'+':''}${t}oz since weigh-in</small>`}</span></button>`}).join('')||'<p class="note">The lake is empty. Buy some carp above.</p>'}</div>`;
+<h4>Carp you know about</h4>${seg('sort',sortBy,Object.entries(SORTS).map(([k,v])=>[k,v[0]]))}
+<p class="note" style="margin-top:6px">Weights are from when each carp was last seen. ${s.lastNet==null?'There may be carp in here you have never seen.':'Fish grow, die and spawn between nettings.'}</p>
+<div class="list" style="margin-top:8px">${fish.map(f=>{const t=trendOz(f);return `<button class="row" data-act="fish" data-v="${f.id}">${carpSVG({...f,lb:seenLb(f)},84)}<span><span class="n">${rank.get(f.id)}. ${esc(fishName(f))}</span><span class="v">${VAR[f.var].n} · ${seenLabel(f)}</span></span><span class="w">${fmtLb(seenLb(f))}${t==null?'':`<small class="${t<0?'dn':''}">${t>=0?'+':''}${t}oz since last seen</small>`}</span></button>`}).join('')||'<p class="note">No carp seen yet. Net the lake, wait for anglers to catch some, or stock your own above.</p>'}</div>`;
 }
 function detailHTML(f){
-  const v=Math.round(f.lb*15);
+  const lb=seenLb(f),v=Math.round(lb*15);
   return `<button data-act="back">‹ All carp</button>
 <div class="fishbig" style="margin-top:10px">${carpSVG(f,320)}</div>
 ${renameId===f.id?`<form class="rn" data-v="${f.id}"><input id="rnIn" maxlength="24" value="${esc(f.name)}" placeholder="New name" aria-label="New name" autocomplete="off" enterkeyhint="done"><button class="go">Save</button><button type="button" data-act="rncancel">Cancel</button></form>`
-:`<div class="tt"><h2>${esc(fishName(f))}</h2>${f.name||f.lb>=LAKE.nameAt?`<button data-act="rename" data-v="${f.id}">Rename</button>`:''}</div>`}
-${!f.name&&f.lb<LAKE.nameAt?`<p class="note" style="margin:-2px 0 10px">You can name this carp once it reaches ${LAKE.nameAt}lb. ${fmtLb(LAKE.nameAt-f.lb)} to go.</p>`:''}
+:`<div class="tt"><h2>${esc(fishName(f))}</h2>${f.name||lb>=LAKE.nameAt?`<button data-act="rename" data-v="${f.id}">Rename</button>`:''}</div>`}
+${!f.name&&lb<LAKE.nameAt?`<p class="note" style="margin:-2px 0 10px">You can name this carp once it's seen at ${LAKE.nameAt}lb or more. It was ${fmtLb(LAKE.nameAt-lb)} short last time.</p>`:''}
 <div class="kv">
-<div class="tile"><b>${fmtLb(f.lb)}</b><span>Weight</span></div>
+<div class="tile"><b>${fmtLb(lb)}</b><span>${seenLabel(f)}</span></div>
 <div class="tile"><b>${VAR[f.var].n}</b><span>${f.sex==='F'?'Female':'Male'}</span></div>
 <div class="tile"><b>${f.age<1?'Under 1':Math.floor(f.age)} yrs</b><span>Age</span></div>
 <div class="tile"><b>${potGrade(f.pot)}</b><span>Growth potential</span></div>
-<div class="tile"><b>${Math.round(f.health*100)}%</b><span>Health</span></div>
+<div class="tile"><b>${Math.round((f.seenHp??f.health)*100)}%</b><span>Health when seen</span></div>
 <div class="tile"><b>${f.caps?f.caps.length:0}</b><span>Times caught</span></div>
 <div class="tile"><b>${dayLabel(f.stocked)}</b><span>${esc(f.src)}</span></div></div>
-<h4>Weight over time</h4><div class="gfig"><svg id="gfig"></svg></div>
-<p class="note" style="margin-top:6px">Weighed every 10 days. Carp lose some weight in winter and after spawning.</p>
+<h4>Weight when seen</h4><div class="gfig"><svg id="gfig"></svg></div>
+<p class="note" style="margin-top:6px">Weighed whenever it's caught or netted. Carp lose some weight in winter and after spawning.</p>
 <h4>Captures</h4>${f.caps&&f.caps.length?`<div class="rl">${f.caps.slice().reverse().slice(0,12).map((c,i)=>`<div class="rr"><span class="k">${f.caps.length-i}</span><span><b>${esc(c.angler)}</b><span>Peg ${c.peg} · ${dayLabel(c.day)}</span></span><span class="w">${fmtLb(c.lb)}</span></div>`).join('')}</div>`:'<p class="note">Never been caught.</p>'}
-<h4>Remove from the lake</h4><button data-act="sell" data-v="${f.id}" class="${sellArm===f.id?'danger':''}" style="width:100%">${sellArm===f.id?`Tap again to sell for ${money(v)}`:`Sell to the fish farm · ${money(v)}`}</button>`;
+<h4>Remove from the lake</h4><button data-act="sell" data-v="${f.id}" class="${sellArm===f.id?'danger':''}" style="width:100%">${sellArm===f.id?`Tap again to sell for about ${money(v)}`:`Sell to the fish farm · about ${money(v)}`}</button>`;
 }
 function drawGraph(f){
-  const el=$('gfig');if(!el)return;const W=el.clientWidth,H=el.clientHeight,pts=[...f.hist];
-  if(!pts.length||pts[pts.length-1][0]!==Sim.s.day)pts.push([Sim.s.day,f.lb]);
-  if(pts.length<2){el.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#b8cbbd" font-size="14">The first weigh-in is within 10 days</text>`;return}
+  const el=$('gfig');if(!el)return;const W=el.clientWidth,H=el.clientHeight,pts=[...(f.obs||[])];
+  if(pts.length<2){el.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#b8cbbd" font-size="14">Seen once so far. Catch or net it again to see it grow</text>`;return}
   const x0=pts[0][0],x1=pts[pts.length-1][0]||1,ys=pts.map(p=>p[1]),lo=Math.floor(Math.min(...ys)-.5),hi=Math.ceil(Math.max(...ys)+.5),L=40,R=14,T=14,B=26;
   const X=d=>L+(d-x0)/((x1-x0)||1)*(W-L-R),Y=w=>T+(hi-w)/((hi-lo)||1)*(H-T-B);
   const line=pts.map((p,i)=>`${i?'L':'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('');
   el.innerHTML=`<line x1="${L}" x2="${W-R}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="rgba(255,255,255,.15)"/><line x1="${L}" x2="${W-R}" y1="${Y(hi)}" y2="${Y(hi)}" stroke="rgba(255,255,255,.15)"/>
 <text x="${L-6}" y="${Y(hi)+4}" text-anchor="end" fill="#b8cbbd" font-size="12">${hi}lb</text><text x="${L-6}" y="${Y(lo)+4}" text-anchor="end" fill="#b8cbbd" font-size="12">${lo}lb</text>
 <path d="${line}" fill="none" stroke="#ff7b39" stroke-width="2.5" stroke-linejoin="round"/>${pts.map(p=>`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3" fill="#ff7b39"/>`).join('')}
-<text x="${L}" y="${H-8}" fill="#b8cbbd" font-size="12">${dayLabel(x0)}</text><text x="${W-R}" y="${H-8}" text-anchor="end" fill="#b8cbbd" font-size="12">Today</text>`;
+<text x="${L}" y="${H-8}" fill="#b8cbbd" font-size="12">${dayLabel(x0)}</text><text x="${W-R}" y="${H-8}" text-anchor="end" fill="#b8cbbd" font-size="12">${dayLabel(x1)}</text>`;
 }
 const stars=rep=>Math.min(5,Math.max(.5,Math.round((1+rep/25)*2)/2));
 let starN=0;
@@ -1122,6 +1158,9 @@ $('records').onclick=e=>{if(e.target.id==='records')$('records').classList.remov
 $('sBody').onclick=e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v,s=Sim.s;
   if(a==='feed'){const was=s.feed;s.feed=+v;if(was===0&&s.feed>0&&(s.unfed||0)>=STARVE-10){Sim.msg('Your carp are being fed again.','hunger');s.unfed=0}save()}
+  else if(a==='net')netArm=true;
+  else if(a==='netcancel')netArm=false;
+  else if(a==='netgo'){netArm=false;const r=Sim.net();if(!r.ok)toast(r.why);else{toast(r.n?`Netted ${r.n} carp. The lake reopens in ${NET.hours} hours`:'The nets came back empty');initShadows();save()}}
   else if(a==='buy'){const r=Sim.buy(v);toast(r.ok?`${r.n} new carp stocked`:r.why);if(r.ok){initShadows();save()}}
   else if(a==='sort')sortBy=v;
   else if(a==='fish'){stockView=+v;sellArm=null;renameId=null;$('stockPanel').scrollTop=0}
@@ -1133,7 +1172,7 @@ $('sBody').onclick=e=>{
 };
 $('sBody').onsubmit=e=>{e.preventDefault();const r=Sim.rename(+e.target.dataset.v,$('rnIn').value);if(!r.ok){toast(r.why);return}renameId=null;save();toast(`Renamed to ${r.name}`);renderStock();info()};
 const stockOpen=()=>$('stock').classList.contains('open');
-$('bStock').onclick=()=>{stockView=null;sellArm=null;renameId=null;renderStock();$('stock').classList.add('open');$('stockPanel').scrollTop=0};
+$('bStock').onclick=()=>{stockView=null;sellArm=null;renameId=null;netArm=false;renderStock();$('stock').classList.add('open');$('stockPanel').scrollTop=0};
 $('sClose').onclick=()=>$('stock').classList.remove('open');
 $('stock').onclick=e=>{if(e.target.id==='stock')$('stock').classList.remove('open')};
 
@@ -1180,7 +1219,7 @@ $('lakeForm').onsubmit=e=>{e.preventDefault();const r=Sim.renameLake($('lakeIn')
 $('mCentre').onclick=()=>{centre();$('menu').classList.remove('open')};
 $('mNew').onclick=()=>{$('menu').classList.remove('open');$('confirm').classList.add('open')};
 $('cNo').onclick=()=>$('confirm').classList.remove('open');
-$('cYes').onclick=()=>{Sim.s=Sim.fresh();Sim.gen(Sim.s.seed);buildObjs();initShadows();sel=null;mode='look';save();$('confirm').classList.remove('open');info();toast('New game started')};
+$('cYes').onclick=()=>{netArm=false;Sim.s=Sim.fresh();Sim.gen(Sim.s.seed);buildObjs();initShadows();sel=null;mode='look';save();$('confirm').classList.remove('open');info();toast('New game started')};
 addEventListener('keydown',e=>{if(e.key==='Escape'){mode='look';sel=null;$('stock').classList.remove('open');$('records').classList.remove('open');$('biz').classList.remove('open');$('lake').classList.remove('open');$('inbox').classList.remove('open');$('lakeDlg').classList.remove('open');info()}if(e.key===' '&&!/INPUT/.test(document.activeElement?.tagName)){Sim.s.speed=Sim.s.speed?0:1}});
 addEventListener('resize',()=>{resize();clampCam()});
 const barRO=new ResizeObserver(()=>{document.documentElement.style.setProperty('--barH',$('bar').offsetHeight+'px');document.documentElement.style.setProperty('--hudH',document.querySelector('.hud').offsetHeight+'px')});barRO.observe($('bar'));barRO.observe(document.querySelector('.hud'));
@@ -1198,9 +1237,10 @@ function frame(ts){
       let msg=null,restock=false;
       for(const e of ev){
         if(e.t==='season'){const d=Sim.date();msg=`${d.season} has arrived · Year ${d.yr}`;restock=true}
-        else if(e.t==='spawn'){msg=`The carp have spawned${e.fry?`, ${e.fry} young fish survived`:''}. Weights dip for a while`;restock=true}
+        else if(e.t==='spawn'){msg='The carp have spawned. Net the lake to see how many young fish made it';restock=true}
+        else if(e.t==='reopen')msg='Netting is finished and the lake is open again';
         else if(e.t==='named')msg=`A ${VAR[e.f.var].n.toLowerCase()} passed ${LAKE.nameAt}lb and is now called ${e.f.name}`;
-        else if(e.t==='died'){msg=`${fishName(e.f)} (${fmtLb(e.f.lb)}) has died`;restock=true}
+        else if(e.t==='died'){msg=e.f.seen?`${fishName(e.f)} (${fmtLb(e.f.lb)}) has died`:`A ${fmtLb(e.f.lb)} ${VAR[e.f.var].n.toLowerCase()} you'd never seen was found dead`;restock=true}
         else if(e.t==='arrive'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg);if(sw)addPop(sw,`${e.a.name} · +£${e.fee}`,'cash')}
         else if(e.t==='leave'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg);if(sw)addPop(sw,'',e.n?'happy':'sad')}
         else if(e.t==='expired'&&e.bad)msg=`${e.q.name} wasn't answered in time and left a bad review`;
@@ -1210,7 +1250,7 @@ function frame(ts){
         else if(e.t==='o2dead'){msg='Carp are dying from lack of oxygen!';restock=true}
         else if(e.t==='otterSigns')msg='Otter prints found by a gap in the fence';
         else if(e.t==='otterIn')msg='An otter is getting into the lake at night';
-        else if(e.t==='otterKill'){msg=`An otter killed ${fishName(e.f)} (${fmtLb(e.f.lb)})`;restock=true}
+        else if(e.t==='otterKill'){msg=e.f.seen?`An otter killed ${fishName(e.f)} (${fmtLb(e.f.lb)})`:`An otter killed a ${fmtLb(e.f.lb)} ${VAR[e.f.var].n.toLowerCase()} you'd never seen`;restock=true}
         else if(e.t==='tree')msg='A tree has come down on the fence';
         else if(e.t==='poached'){msg=`Poachers took ${e.taken.map(f=>fishName(f)).join(' and ')} overnight`;restock=true}
         else if(e.t==='tip'){msg='A suspicious car has been seen in the car park';if(Sim.s.speed>1)Sim.s.speed=1}
@@ -1225,7 +1265,7 @@ function frame(ts){
           else if(nm)msg=`${nm} is out at ${fmtLb(e.rec.lb)} to ${e.a.name} on peg ${e.a.peg}`}
       }
       if(ts-lastSave>2000||ev.some(e=>e.t==='day')){save();lastSave=ts}
-      if(msg)toast(msg);if(restock)initShadows();if(stockOpen()&&renameId==null)renderStock();if(recOpen())renderRecords();if(bizOpen()&&ev.some(e=>e.t==='day'||e.t==='booked'||e.t==='arrive'||e.t==='request'))renderBiz();if(lakeOpen()&&ts-lastLakeR>800){lastLakeR=ts;renderLake()}if(inboxOpen()&&ev.some(e=>e.t!=='catch'))renderInbox();if(mode==='look'&&$('info').style.display!=='none')info();
+      if(msg)toast(msg);if(restock)initShadows();if(stockOpen()&&renameId==null)renderStock();if(recOpen())renderRecords();if(bizOpen()&&ev.some(e=>e.t==='day'||e.t==='booked'||e.t==='arrive'||e.t==='request'||e.t==='reopen'))renderBiz();if(lakeOpen()&&ts-lastLakeR>800){lastLakeR=ts;renderLake()}if(inboxOpen()&&ev.some(e=>e.t!=='catch'))renderInbox();if(mode==='look'&&$('info').style.display!=='none')info();
     }
     moveShadows(dt,Sim.cond().tf);moveOtter(dt);
   }
