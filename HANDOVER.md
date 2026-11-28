@@ -22,7 +22,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
   - Bottom bar: speed buttons (pause, 1×, 10×, 50×), Build, Stock, Records, Business, Lake and a ☰ menu.
   - Floating inbox button with an unread badge.
   - Each sheet (Stock, Records, Business, Lake, Inbox) has its own `render*()` function. Events from `advance()` are turned into toasts and pop-ups in `frame()`.
-- **Debug hook:** `window.fisheryDebug = {Sim, save, carpSVG}`. It's used for testing, but **remove it before a public release**, because players could use it to give themselves money.
+- **Debug hook:** `window.fisheryDebug = {Sim, save, carpSVG}`. It's used for testing and is only created when the page is served from `localhost` / `127.0.0.1`, so players on the published build can't use it to give themselves money.
 
 ## Features built so far
 - **Map:** Willow Pond is generated from a fixed seed, with an island, depth shading, reeds, a footpath, a car park, a hut, and trees (oak, weeping willow, silver birch, Scots pine, hawthorn).
@@ -93,7 +93,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 1. **GitHub hosting:**
    - Create the public repo `fishery-tycoon` and turn on GitHub Pages.
    - Add a README.
-   - Remove `fisheryDebug` from the published build.
+   - ~~Remove `fisheryDebug` from the published build.~~ Done: it's now localhost-only.
 2. **Phase 6, progression:**
    - Buy more lakes. Planned: Reed Mere (4 acres, 12 swims), Estate Lake (8 acres, 18), Gravel Pit (25 acres, 30, 50lb+) and a "Legend" water. Each would be unlocked with money and a star rating, and have its own map and simulation, chosen from a map screen.
    - Staff: a bailiff exists already. Add a groundskeeper (fence repairs), a fishery manager and a fish-care specialist.
