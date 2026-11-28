@@ -2,7 +2,7 @@
 // The page itself is fetched network-first so updates show up straight away;
 // everything else is served from the cache and refreshed in the background.
 // Bump VERSION when files are added or removed from CORE.
-const VERSION = 'fishery-v1';
+const VERSION = 'fishery-v2';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'favicon.ico',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
