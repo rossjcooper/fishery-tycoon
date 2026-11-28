@@ -44,6 +44,14 @@ button.on{background:var(--acc);color:#1b1208}
 .card{background:#17261d;border-radius:18px;padding:20px;width:min(360px,100%);display:grid;gap:10px}
 .card h2{margin:0;font:700 26px/1.05 "Baloo 2",sans-serif}
 .card p{margin:0 0 6px;color:var(--muted)}
+.mpane{display:grid;gap:10px}.mpane[hidden]{display:none}
+.mcat{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:12px 14px;min-height:60px}
+.mcat b{display:block;font-size:16px}.mcat span span{display:block;font-weight:500;font-size:13px;color:var(--muted);margin-top:2px}.mcat i{font-style:normal;font-size:24px;color:var(--muted)}
+.mcat.danger span span,.mcat.danger i{color:inherit;opacity:.8}
+.mback{justify-self:start;background:none;padding:0 4px;color:var(--muted);min-height:32px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.srow b{font-size:16px}
+.srow input[type=range]{flex:1 1 100%;accent-color:var(--acc)}
+#sndCats{display:grid;gap:10px;transition:opacity .2s}#sndCats.off{opacity:.45}
 .danger{background:#7a2a1f}
 .sheet{place-items:end center;padding:0}
 .sheet .panel{background:#17261d;width:min(720px,100%);max-height:88dvh;overflow-y:auto;overflow-x:hidden;border-radius:20px 20px 0 0;padding:0 16px calc(env(safe-area-inset-bottom) + 20px)}
@@ -114,7 +122,7 @@ button:disabled{opacity:.45;cursor:default}
   </div>
 </header>
 <button class="ibtn" id="bInbox" aria-label="Inbox"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="#f3f7f1" stroke-width="1.8"/><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="#f3f7f1" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="bd" id="ibd">0</span></button>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="bSnd" aria-label="Sound"></button></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
 <div id="info" role="status"><button class="x" id="infoX" aria-label="Close">×</button><h3 id="infoT"></h3><p id="infoP"></p><div id="infoX2"></div></div>
 <div id="toast"></div>
 <nav class="bar" id="bar">
@@ -125,7 +133,7 @@ button:disabled{opacity:.45;cursor:default}
   <button id="bRec">Records</button>
   <button id="bBiz">Business</button>
   <button id="bLake">Lake<i class="dot"></i></button>
-  <button id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+  <button id="bMenu" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6a7.9 7.9 0 0 1 2 1.15l2.5-.9 1.7 2.95-2 1.75a8 8 0 0 1 0 2.3l2 1.75-1.7 2.95-2.5-.9a7.9 7.9 0 0 1-2 1.15l-.5 2.6h-3.4l-.5-2.6a7.9 7.9 0 0 1-2-1.15l-2.5.9-1.7-2.95 2-1.75a8 8 0 0 1 0-2.3l-2-1.75 1.7-2.95 2.5.9a7.9 7.9 0 0 1 2-1.15zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
 </nav>
 <div class="modal sheet" id="inbox"><div class="panel" id="inPanel">
   <div class="ph"><h2>Inbox</h2><button id="inClose">Close</button></div>
@@ -148,13 +156,28 @@ button:disabled{opacity:.45;cursor:default}
   <div id="sBody"></div>
 </div></div>
 <div class="modal" id="menu"><div class="card">
-  <h2>Fishery office</h2>
-  <p>Your progress saves automatically on this device.</p>
-  <div class="tile" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span><b style="font-size:16px">Pause while menus are open</b><span>Time stops when a screen or pop-up is open, so you don't miss bookings.</span></span><div class="seg" id="setPause"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
-  <div class="tile" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span><b style="font-size:16px">Sound</b><span>Weather, wildlife, warnings and bite alarms. Bite alarms only sound at 1× speed.</span></span><div class="seg" id="setSound"><button data-v="0">Off</button><button data-v="1">On</button></div><input type="range" id="setVol" min="0" max="100" step="5" aria-label="Volume" style="flex:1 1 100%;accent-color:var(--acc)"></div>
-  <button id="mLake">Rename the lake</button>
-  <button id="mCentre">Centre the map</button>
-  <button id="mNew" class="danger">Start a new game</button>
+  <div class="mpane" data-pane="main">
+    <h2>Settings</h2>
+    <p>Your progress saves automatically on this device.</p>
+    <button class="mcat" data-go="game"><span><b>Game options</b><span>Pausing, lake name, map</span></span><i>›</i></button>
+    <button class="mcat" data-go="sound"><span><b>Sound</b><span id="sndSum"></span></span><i>›</i></button>
+    <button class="mcat danger" id="mNew"><span><b>New game</b><span>Start again from scratch</span></span><i>›</i></button>
+  </div>
+  <div class="mpane" data-pane="game" hidden>
+    <button class="mback" data-go="main">‹ Settings</button><h2>Game options</h2>
+    <div class="tile srow"><span><b>Pause while menus are open</b><span>Time stops when a screen or pop-up is open, so you don't miss bookings.</span></span><div class="seg" id="setPause"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <button id="mLake">Rename the lake</button>
+    <button id="mCentre">Centre the map</button>
+  </div>
+  <div class="mpane" data-pane="sound" hidden>
+    <button class="mback" data-go="main">‹ Settings</button><h2>Sound</h2>
+    <div class="tile srow"><span><b>Sound</b><span>All game sounds.</span></span><div class="seg" id="setSound"><button data-v="0">Off</button><button data-v="1">On</button></div><input type="range" id="setVol" min="0" max="100" step="5" aria-label="Volume"></div>
+    <div id="sndCats">
+    <div class="tile srow"><span><b>Background</b><span>Birds and other wildlife, lapping water and carp crashing.</span></span><div class="seg" id="setBg"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="tile srow"><span><b>Weather</b><span>Rain and wind.</span></span><div class="seg" id="setWx"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    <div class="tile srow"><span><b>Effects</b><span>Bite alarms (1× speed only), poacher and otter warnings, building and falling trees.</span></span><div class="seg" id="setFx"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+    </div>
+  </div>
   <button id="mClose">Close</button>
 </div></div>
 <div class="modal" id="lakeDlg"><form class="card" id="lakeForm">
@@ -875,9 +898,9 @@ function draw(time){
 /* ================= AUDIO ================= */
 // Every sound is made with Web Audio at runtime: there are no sound files.
 const Snd=(()=>{
-  const KEYA='fishery-tycoon-audio',cfg={on:true,vol:.7};
+  const KEYA='fishery-tycoon-audio',cfg={on:true,vol:.7,bg:true,wx:true,fx:true};
   try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEYA))||{})}catch(e){}
-  let ac=null,master,amb,fx,nb,L={},next={};
+  let ac=null,master,bg,wx,fx,nb,L={},next={};
   const R=(a,b)=>a+Math.random()*(b-a),persist=()=>{try{localStorage.setItem(KEYA,JSON.stringify(cfg))}catch(e){}};
   function dest(bus,pan){if(!pan||!ac.createStereoPanner)return bus;const p=ac.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));p.connect(bus);return p}
   // One oscillator note with an envelope. o:{type,f0,f1,t,dur,vol,att,lp,q,pan,vib:[rate,depth]}
@@ -892,22 +915,23 @@ const Snd=(()=>{
     f.type=o.ft||'bandpass';f.frequency.setValueAtTime(o.f,t);if(o.f1)f.frequency.exponentialRampToValueAtTime(o.f1,t+d);f.Q.value=o.q||1;
     g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.vol,t+(o.att||.005));g.gain.exponentialRampToValueAtTime(.0001,t+d);
     s.connect(f);f.connect(g);g.connect(dest(bus,o.pan));s.start(t,Math.random()*3);s.stop(t+d+.05)}
-  function bed(filters,lfo){const s=ac.createBufferSource();s.buffer=nb;s.loop=true;let n=s,first=null;
+  function bed(bus,filters,lfo){const s=ac.createBufferSource();s.buffer=nb;s.loop=true;let n=s,first=null;
     for(const [type,f,q] of filters){const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q??.7;first=first||b;n.connect(b);n=b}
-    const gust=ac.createGain(),g=ac.createGain();gust.gain.value=1;g.gain.value=0;n.connect(gust);gust.connect(g);g.connect(amb);
+    const gust=ac.createGain(),g=ac.createGain();gust.gain.value=1;g.gain.value=0;n.connect(gust);gust.connect(g);g.connect(bus);
     if(lfo){for(const [rate,depth,target] of lfo){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=rate;lg.gain.value=depth;l.connect(lg);lg.connect(target==='f'?first.frequency:gust.gain);l.start()}}
     s.start();return g}
   function init(){if(ac)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
     try{ac=new AC()}catch(e){return}
     master=ac.createGain();master.gain.value=cfg.on?cfg.vol:0;const comp=ac.createDynamicsCompressor();master.connect(comp);comp.connect(ac.destination);
-    amb=ac.createGain();amb.gain.value=.9;amb.connect(master);fx=ac.createGain();fx.gain.value=1;fx.connect(master);
+    const bus=k=>{const g=ac.createGain();g.gain.value=cfg[k]?1:0;g.connect(master);return g};bg=bus('bg');wx=bus('wx');fx=bus('fx');
     const len=ac.sampleRate*4;nb=ac.createBuffer(2,len,ac.sampleRate);for(let c=0;c<2;c++){const d=nb.getChannelData(c);for(let i=0;i<len;i++)d[i]=Math.random()*2-1}
-    L.rain=bed([['highpass',900],['lowpass',7000]],[[.17,.12,'g']]);
-    L.rainLow=bed([['lowpass',480]]);
-    L.wind=bed([['bandpass',380,.9]],[[.11,220,'f'],[.07,.35,'g']]);
-    L.water=bed([['lowpass',260,.6]],[[.23,.5,'g']]);
+    L.rain=bed(wx,[['highpass',900],['lowpass',7000]],[[.17,.12,'g']]);
+    L.rainLow=bed(wx,[['lowpass',480]]);
+    L.wind=bed(wx,[['bandpass',380,.9]],[[.11,220,'f'],[.07,.35,'g']]);
+    L.water=bed(bg,[['lowpass',260,.6]],[[.23,.5,'g']]);
   }
   function unlock(){init();if(ac&&cfg.on&&ac.state!=='running'&&!document.hidden)ac.resume().catch(()=>{})}
+  function cat(k,on){cfg[k]=on;persist();if(ac){({bg,wx,fx})[k].gain.setTargetAtTime(on?1:0,ac.currentTime,.05)}}
   function set(on,vol){if(on!=null)cfg.on=on;if(vol!=null)cfg.vol=vol;persist();if(!ac)return;
     master.gain.setTargetAtTime(cfg.on?cfg.vol:0,ac.currentTime,.05);if(cfg.on)unlock();else setTimeout(()=>{if(!cfg.on)ac.suspend()},200)}
   document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(cfg.on)ac.resume().catch(()=>{})});
@@ -916,21 +940,21 @@ const Snd=(()=>{
   /* ---- wildlife ---- */
   function songbird(){const t0=ac.currentTime+.05,pan=R(-.8,.8),kind=Math.random()*3|0;let t=t0;
     if(kind===0){// robin-like: wandering high notes
-      const n=4+Math.random()*6|0;for(let i=0;i<n;i++){const f=R(2600,5200),d=R(.06,.16);tone(amb,{t,f0:f,f1:f*R(.75,1.35),dur:d,vol:.035,att:.012,pan});t+=d+R(.02,.09)}}
+      const n=4+Math.random()*6|0;for(let i=0;i<n;i++){const f=R(2600,5200),d=R(.06,.16);tone(bg,{t,f0:f,f1:f*R(.75,1.35),dur:d,vol:.035,att:.012,pan});t+=d+R(.02,.09)}}
     else if(kind===1){// blackbird-like: lower fluty slides
-      const n=3+Math.random()*4|0;for(let i=0;i<n;i++){const f=R(1300,2500),d=R(.12,.3);tone(amb,{t,f0:f,f1:f*R(.8,1.25),dur:d,vol:.04,att:.03,pan,vib:[R(18,30),f*.03]});t+=d+R(.03,.1)}}
+      const n=3+Math.random()*4|0;for(let i=0;i<n;i++){const f=R(1300,2500),d=R(.12,.3);tone(bg,{t,f0:f,f1:f*R(.8,1.25),dur:d,vol:.04,att:.03,pan,vib:[R(18,30),f*.03]});t+=d+R(.03,.1)}}
     else{// wren-like: fast trill
-      const f=R(3500,5000),n=10+Math.random()*12|0;for(let i=0;i<n;i++){tone(amb,{t,f0:f*R(.95,1.05),f1:f*.8,dur:.035,vol:.028,att:.004,pan});t+=.05}}}
-  function cuckoo(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*3|0;for(let i=0;i<n;i++){const s=t+i*.95;tone(amb,{t:s,f0:700,f1:690,dur:.22,vol:.05,att:.03,pan});tone(amb,{t:s+.3,f0:575,f1:560,dur:.32,vol:.05,att:.03,pan})}}
-  function pigeon(){const t=ac.currentTime+.05,pan=R(-.9,.9),pat=[[0,.35],[.45,.55],[1.1,.3],[1.55,.3],[1.95,.3]];for(const [o,d] of pat)tone(amb,{t:t+o,f0:430,f1:380,dur:d,vol:.05,att:.08,lp:900,pan,vib:[9,12]})}
-  function duck(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*4|0;for(let i=0;i<n;i++){const s=t+i*R(.22,.32),f=R(240,300);tone(amb,{t:s,type:'sawtooth',f0:f,f1:f*.7,dur:.16,vol:.05,att:.01,lp:1100,ft:'bandpass',q:4,pan})}}
-  function owl(){const t=ac.currentTime+.05,pan=R(-.8,.8);tone(amb,{t,f0:420,f1:390,dur:.55,vol:.05,att:.08,pan});
-    const s=t+1.6;tone(amb,{t:s,f0:400,f1:410,dur:.18,vol:.03,att:.04,pan});tone(amb,{t:s+.3,f0:410,f1:380,dur:1,vol:.05,att:.1,pan,vib:[11,14]})}
-  function crickets(){const t=ac.currentTime+.05,pan=R(-.8,.8),f=R(4300,4900),n=6+Math.random()*10|0;for(let i=0;i<n;i++){const s=t+i*R(.28,.36);for(let j=0;j<3;j++)tone(amb,{t:s+j*.035,f0:f,dur:.025,vol:.018,att:.003,pan})}}
-  function frog(){const t=ac.currentTime+.05,pan=R(-.8,.8),n=1+Math.random()*3|0;for(let i=0;i<n;i++)tone(amb,{t:t+i*.4,type:'square',f0:R(110,140),f1:90,dur:.22,vol:.04,att:.02,lp:500,pan})}
-  function carp(big,pan=R(-.8,.8)){const t=ac.currentTime+.02,v=big?.22:.12;hiss(amb,{t,dur:big?.9:.45,vol:v,ft:'lowpass',f:2600,f1:400,q:.5,pan,att:.01});
-    tone(amb,{t,f0:big?140:200,f1:55,dur:.3,vol:v*.8,att:.005,pan});if(big)hiss(amb,{t:t+.35,dur:.5,vol:.05,f:1800,f1:700,q:.8,pan})}
-  function plip(){const f=R(1400,3200);tone(amb,{f0:f,f1:f*.45,dur:.05,vol:.02,att:.002,pan:R(-1,1)})}
+      const f=R(3500,5000),n=10+Math.random()*12|0;for(let i=0;i<n;i++){tone(bg,{t,f0:f*R(.95,1.05),f1:f*.8,dur:.035,vol:.028,att:.004,pan});t+=.05}}}
+  function cuckoo(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*3|0;for(let i=0;i<n;i++){const s=t+i*.95;tone(bg,{t:s,f0:700,f1:690,dur:.22,vol:.05,att:.03,pan});tone(bg,{t:s+.3,f0:575,f1:560,dur:.32,vol:.05,att:.03,pan})}}
+  function pigeon(){const t=ac.currentTime+.05,pan=R(-.9,.9),pat=[[0,.35],[.45,.55],[1.1,.3],[1.55,.3],[1.95,.3]];for(const [o,d] of pat)tone(bg,{t:t+o,f0:430,f1:380,dur:d,vol:.05,att:.08,lp:900,pan,vib:[9,12]})}
+  function duck(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*4|0;for(let i=0;i<n;i++){const s=t+i*R(.22,.32),f=R(240,300);tone(bg,{t:s,type:'sawtooth',f0:f,f1:f*.7,dur:.16,vol:.05,att:.01,lp:1100,ft:'bandpass',q:4,pan})}}
+  function owl(){const t=ac.currentTime+.05,pan=R(-.8,.8);tone(bg,{t,f0:420,f1:390,dur:.55,vol:.05,att:.08,pan});
+    const s=t+1.6;tone(bg,{t:s,f0:400,f1:410,dur:.18,vol:.03,att:.04,pan});tone(bg,{t:s+.3,f0:410,f1:380,dur:1,vol:.05,att:.1,pan,vib:[11,14]})}
+  function crickets(){const t=ac.currentTime+.05,pan=R(-.8,.8),f=R(4300,4900),n=6+Math.random()*10|0;for(let i=0;i<n;i++){const s=t+i*R(.28,.36);for(let j=0;j<3;j++)tone(bg,{t:s+j*.035,f0:f,dur:.025,vol:.018,att:.003,pan})}}
+  function frog(){const t=ac.currentTime+.05,pan=R(-.8,.8),n=1+Math.random()*3|0;for(let i=0;i<n;i++)tone(bg,{t:t+i*.4,type:'square',f0:R(110,140),f1:90,dur:.22,vol:.04,att:.02,lp:500,pan})}
+  function carp(big,pan=R(-.8,.8)){const t=ac.currentTime+.02,v=big?.22:.12;hiss(bg,{t,dur:big?.9:.45,vol:v,ft:'lowpass',f:2600,f1:400,q:.5,pan,att:.01});
+    tone(bg,{t,f0:big?140:200,f1:55,dur:.3,vol:v*.8,att:.005,pan});if(big)hiss(bg,{t:t+.35,dur:.5,vol:.05,f:1800,f1:700,q:.8,pan})}
+  function plip(){const f=R(1400,3200);tone(wx,{f0:f,f1:f*.45,dur:.05,vol:.02,att:.002,pan:R(-1,1)})}
 
   function knock(t,f){hiss(fx,{t,dur:.09,vol:.22,f:f||1700,q:1.4,att:.002});tone(fx,{t,type:'triangle',f0:190,f1:85,dur:.1,vol:.2,att:.002})}
   function build(){const t=ac.currentTime+.03;for(let i=0;i<5;i++)hiss(fx,{t:t+i*.16,dur:.14,vol:.07,f:i%2?2600:3400,f1:i%2?3400:2600,q:3,att:.02});
@@ -959,8 +983,9 @@ const Snd=(()=>{
     if(!ac||ac.state!=='running'||!cfg.on)return;const t=ac.currentTime,w=Env.w,rain=w.wet&&!w.snowing?w.wet:0,hh=Sim.s.min/60,si=Sim.date().si,T=w.water;
     L.rain.gain.setTargetAtTime(rain*.3,t,1.2);L.rainLow.gain.setTargetAtTime(rain*.2,t,1.2);
     L.wind.gain.setTargetAtTime(Math.max(0,w.wind-.06)*.5+(w.snowing?.04:0),t,1.5);L.water.gain.setTargetAtTime(.035+w.wind*.04,t,2);
+    if(!cfg.bg)return warn(running);
     const day=hh>=5&&hh<20.5,night=!day,dawn=hh>=5&&hh<8.5,dusk=hh>=18&&hh<21.5,wet=rain>.3;
-    if(rain&&due('plip',.06,.35)&&Math.random()<rain)plip();
+    if(rain&&cfg.wx&&due('plip',.06,.35)&&Math.random()<rain)plip();
     if(day&&due('bird',1.2,4.5)&&Math.random()<[.9,.7,.4,.25][si]*(dawn?2:1)*(wet?.25:1)*(w.wind>.6?.5:1))songbird();
     if(day&&si===0&&due('cuckoo',25,70)&&!wet&&Math.random()<.6)cuckoo();
     if(day&&si<2&&due('pigeon',18,45)&&!wet&&Math.random()<.6)pigeon();
@@ -968,11 +993,14 @@ const Snd=(()=>{
     if(night&&due('owl',12,35)&&Math.random()<(si>=2?.8:.45))owl();
     if((night||dusk)&&si===1&&!wet&&T>14&&due('cricket',2.5,6))crickets();
     if((night||dusk)&&si===0&&due('frog',3,9)&&Math.random()<.5)frog();
+    warn(running);
+  }
+  function warn(running){if(!cfg.fx)return;
     if(running&&Sim.s.raid){if(due('raid',2.6,2.6))siren()}else delete next.raid;
     if(running&&typeof otterA!=='undefined'&&otterA.on){if(due('otter',3.5,5))otterWarn();if(due('otterCall',4,9)&&Math.random()<.6)otterCall()}else{delete next.otter;delete next.otterCall}
   }
   // Called for each event that advance() returns.
-  function event(e,speed,pan){if(!ac||ac.state!=='running'||!cfg.on)return;
+  function event(e,speed,pan){if(!ac||ac.state!=='running'||!cfg.on||!cfg.fx)return;
     if(e.t==='catch'){if(speed===1)bite(e.a.peg,pan)}
     else if(e.t==='raidStart'){siren(3);next.raid=ac.currentTime+3}
     else if(e.t==='tip')chime();
@@ -981,7 +1009,7 @@ const Snd=(()=>{
     else if(e.t==='poachCaught')chime();
     else if(e.t==='tree')treeFall();
   }
-  return{cfg,set,update,event,unlock,crash:(big,pan)=>{if(ac&&ac.state==='running'&&cfg.on)carp(big,pan)},build:()=>{if(ac&&ac.state==='running'&&cfg.on)build()},test:()=>{unlock();if(ac)setTimeout(()=>bite(1,0),60)}};
+  return{cfg,set,update,event,unlock,cat,crash:(big,pan)=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.bg)carp(big,pan)},build:()=>{if(ac&&ac.state==='running'&&cfg.on&&cfg.fx)build()},test:()=>{unlock();if(ac&&cfg.fx)setTimeout(()=>bite(1,0),60)}};
 })();
 
 /* ================= UI ================= */
@@ -1348,14 +1376,18 @@ $('speed').onclick=e=>{const b=e.target.closest('button');if(b){Sim.s.speed=+b.d
 $('bBuild').onclick=()=>{mode=mode==='look'?'build':'look';sel=null;info()};
 $('info').addEventListener('click',e=>{const b=e.target.closest('[data-im]');if(b){mode=b.dataset.im;sel=null;info()}});
 $('infoX').onclick=()=>{sel=null;mode='look';$('info').style.display='none'};
-$('bMenu').onclick=()=>{syncSet();$('menu').classList.add('open')};
-function syncSet(){const on=Sim.s.pauseMenus!==false;document.querySelectorAll('#setPause button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===on))}
+function menuPane(p){document.querySelectorAll('#menu .mpane').forEach(e=>e.hidden=e.dataset.pane!==p)}
+$('menu').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)menuPane(g.dataset.go)});
+$('bMenu').onclick=()=>{syncSet();syncSnd();menuPane('main');$('menu').classList.add('open')};
+const segOn=(id,on)=>document.querySelectorAll(`#${id} button`).forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===on));
+function syncSet(){segOn('setPause',Sim.s.pauseMenus!==false)}
 $('setPause').onclick=e=>{const b=e.target.closest('button');if(!b)return;Sim.s.pauseMenus=b.dataset.v==='1';syncSet();save()};
-const SPK=on=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#f3f7f1"/>${on?'<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#f3f7f1" stroke-width="1.8" stroke-linecap="round"/>':'<path d="M16 9l5 6M21 9l-5 6" stroke="#ff7b39" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
-function syncSnd(){const on=Snd.cfg.on;document.querySelectorAll('#setSound button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===on));$('setVol').value=Math.round(Snd.cfg.vol*100);$('bSnd').innerHTML=SPK(on);$('bSnd').setAttribute('aria-label',on?'Mute sound':'Turn sound on')}
+const SCATS={setBg:['bg','Background'],setWx:['wx','Weather'],setFx:['fx','Effects']};
+function syncSnd(){const c=Snd.cfg;segOn('setSound',c.on);$('setVol').value=Math.round(c.vol*100);for(const id in SCATS)segOn(id,!!c[SCATS[id][0]]);$('sndCats').classList.toggle('off',!c.on);
+  const cats=Object.values(SCATS).filter(([k])=>c[k]).map(x=>x[1].toLowerCase());$('sndSum').textContent=!c.on?'Off':cats.length===3?`On · volume ${Math.round(c.vol*100)}%`:cats.length?`On · ${cats.join(', ')} only`:'All sound types off'}
 $('setSound').onclick=e=>{const b=e.target.closest('button');if(!b)return;Snd.set(b.dataset.v==='1');syncSnd()};
-$('setVol').oninput=e=>{Snd.set(true,+e.target.value/100);syncSnd()};$('setVol').onchange=()=>Snd.test();
-$('bSnd').onclick=()=>{Snd.set(!Snd.cfg.on);syncSnd()};syncSnd();
+for(const id in SCATS)$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;const on=b.dataset.v==='1';Snd.cat(SCATS[id][0],on);if(on&&!Snd.cfg.on)Snd.set(true);syncSnd()};
+$('setVol').oninput=e=>{Snd.set(true,+e.target.value/100);syncSnd()};$('setVol').onchange=()=>Snd.test();syncSnd();
 $('mClose').onclick=()=>$('menu').classList.remove('open');
 function openLake(){$('menu').classList.remove('open');$('lakeIn').value=Sim.lakeName();$('lakeDlg').classList.add('open');$('lakeIn').focus();$('lakeIn').select()}
 $('lakeName').onclick=openLake;$('mLake').onclick=openLake;
