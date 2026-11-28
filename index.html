@@ -1231,7 +1231,7 @@ function frame(ts){
   }
   $('bLake').classList.toggle('alert',lakeAlert());badge();tickPops(dt);Env=makeEnv();weatherFx(dt);draw(ts/1000);hud();requestAnimationFrame(frame);
 }
-window.fisheryDebug={Sim,save,carpSVG};
+if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))window.fisheryDebug={Sim,save,carpSVG};
 requestAnimationFrame(frame);
 }
 </script>
