@@ -107,26 +107,33 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - Poachers are tapped to chase them off, and the game slows to 1× when they or a tip-off appear.
 - Builds should be checked in headless Chrome or Playwright screenshots, and balance by simulating years in Node.
 
+## Every species is treated the same
+- The owner's rule: carp are not special in the UI. Different players focus on one species or a mix, so screens lead with specimens and the biggest fish in the lake, across all species. Carp keep their varieties (common, mirror, leather and so on) as extra detail only.
+- `SPECIES` (Sim) holds the rules for all seven species, carp included: `ppl` (price per lb), `spec` (specimen weight), `nameAt` (weight at which a fish gets a name), `track` (weight at which a fish leaves its shoal and is tracked one by one), `pot`, `gr`, `adult`, `fec`, `life`, `mort`, `bite`. Helpers: `spOf(f)`, `SPN(f)`, `fishName0`, `kindName`; UI side `fishSVG`, `speciesArt`, `kindLabel`, `isSpecSeen`.
+- Fish model: individual fish of any species live in `s.fish` (each has `f.sp`; `var` only for carp). Small fish live in bulk shoals in `s.shoals=[{id,sp,n,lb,pot,age,seen,src}]`. `promote()` (daily, after `shoalDaily`) turns shoal fish into individuals once they reach `track`. Stocking a pack at or above `track` adds individuals; smaller fish go to a shoal. Carp spawn now makes carp fry shoals.
+- Old saves are migrated in `initBiz`: fish without `sp` become carp, `records.sp.carp` is built from `records.big`, and log/top entries get `sp`.
+- `hook()` picks from individuals and shoals alike, weighted by `bite`. Every species counts toward catches, blanks, reviews (a specimen lifts the review) and `ys.bySp`. `fishPrice(f)` and `isSpecimen(f)` are generic. Predation, otters (fish of 3lb+), appeal (all individuals plus a little per shoal fish of 0.15lb+) and oxygen all count every species.
+
+## Records and the record popup
+- Each species has its own lake record in `records.sp[sp]`. `records.big` is the heaviest fish of any species (the Records hero), `records.vars` the carp variety records, `records.top` the top 30 across species (the Top 10 has a species filter), `records.log` the catch log.
+- Catching a new species record that's at least half the specimen weight (`notable`) opens the record popup (`#recDlg`, `recordPopup(e)`, queued in `recQ`) with the fish's art, weight, angler and a line about the old record: first record for the species, the same fish caught heavier, or the old record it beat. Smaller species records are only a toast. This is meant to feel like a big positive moment; keep it.
+
 ## Stock screen layout
-- Top tiles, then a "Buy fish from the farm" button that opens the Fish farm sheet (`#shop`, `renderShop`/`openShop`) with carp packs and other-species packs.
+- Top tiles (specimens and the biggest fish), then a "Buy fish from the farm" button that opens the Fish farm sheet (`#shop`, `renderShop`) with packs grouped by species.
 - Net the lake, stocking level and feeding programme come next.
-- **Specimens:** every specimen you know about from any species, one row per fish, biggest first. That's named carp or carp of 20lb+ (tap for the detail page), plus other-species fish at or over `SPECIES[sp].spec`, one row each from `g.seen`.
-- **The rest of the stock:** one summary row per species for everything that isn't a specimen, giving the count, average and biggest. The Carp row opens the "All carp" view (`stockView='carp'`, `carpListHTML`), which has the old sortable list of individual carp. A carp's detail page goes back to wherever you came from (`stockFrom`).
+- **Specimens:** every specimen you know about from any species, one row per fish, biggest first.
+- **The rest of the stock:** one summary row per species (count, average, biggest). Rows for species with individual fish open a per-species list (`stockView=<species key>`, `speciesListHTML`), sortable, and each fish opens its detail page; back returns to where you came from (`stockFrom`).
 
 ## Netting and selling
-- Netting the lake (`Sim.net()`, £200, closes the lake for 24 hours) opens the Netting results sheet (`renderNet`/`openNet`). It lists every carp and every shoal of other species, biggest first, with sell buttons. Fry under 0.1lb are only counted.
-- Fish can only be sold while the netting closure lasts (`Sim.canSellNet()`). The Stock screen shows "See the nets and sell fish" during it. There's no selling anywhere else: the carp detail page just says what the fish would fetch.
-- Prices: carp £15/lb (`carpPrice`); other species `SPECIES[sp].ppl` per lb (`shoalPrice`), sold one at a time or the whole batch (`sellShoal`).
-- Specimens (`isSpecimen`: a named carp or one of 20lb+, or a shoal at or above `SPECIES[sp].spec`) get a Specimen badge and a confirmation dialog (`#sellDlg`) before selling.
+- Netting the lake (`Sim.net()`, £200, closes the lake for 24 hours) opens the Netting results sheet (`renderNet`). It lists specimens first, then one section per species with individual fish and shoal rows, with sell buttons. Fry under 0.1lb are only counted.
+- Fish can only be sold while the netting closure lasts (`Sim.canSellNet()`). There's no selling anywhere else.
+- Prices: `SPECIES[sp].ppl` per lb (`fishPrice` for individuals, `shoalPrice` for shoals; a whole shoal sells with `sellShoal`). Specimens get a badge and a confirmation dialog (`#sellDlg`).
 
-## Other species (roach, rudd, bream, perch, pike, barbel)
-- Carp stay as individual fish in `s.fish`. Other species live in shoals: `s.shoals=[{id,sp,n,lb,pot,age,seen}]`, one per stocking batch or summer spawn. Rules are in `SPECIES` (Sim); art is `SPA` and `speciesSVG(key,w,id)` (VIEW), drawn in the same cartoon style as `carpSVG`.
-- `Sim.mergeShoals()` joins shoals of the same species within 35% of each other's weight (weighted averages, `seen` counts too). It runs after stocking, after the daily shoal update and before the netting screen draws, so repeat stockings show as one row and only genuinely different year classes stay separate.
-- Packs (in `PACKS` with a `mix`): Silvers (50: 22 roach, 16 rudd, 12 bream, £300), Silvers × 100 (£550), Perch (5, £200), Barbel (3, £650), Pike (2, £450).
-- Daily: `predation()` then `shoalDaily()` (growth, natural deaths). Pike eat fish under 20% of their own weight, small carp included (removed silently from `s.fish`); perch eat fish under 8oz. Predators only grow well while there's prey. `shoalSpawn()` runs with the carp spawn in summer; barbel don't breed.
-- Shoals add to lake biomass and to the bite rate. `hook()` picks carp or a shoal by weight (`SPECIES[sp].bite` per fish). Other-species catches go in `a.catches` with `sp`, set `records.sp[sp]`, and fire a `catchSp` event (pop + bite alarm). They don't count toward carp records, carp-caught stats or blanks, but they lift reviews a little (a 10lb+ fish lifts them more).
-- The Stock screen shows last-counted numbers (`g.seen`, set on stocking and netting). The netting survey lists the other species.
-- Sim (stock policy, 2× silvers, perch, pike, barbel): roach fall from about 45 to about 20 over 4 years with a pike in, versus about 36 without.
+## Species notes
+- Packs (in `PACKS`, all with a `mix`): Carp Singles/Doubles/Premium strain, Silvers (50: 22 roach, 16 rudd, 12 bream, £300), Silvers × 100 (£550), Perch (5, £200), Barbel (3, £650), Pike (2, £450).
+- `Sim.mergeShoals()` joins shoals of the same species within 35% of each other's weight.
+- Daily: `predation()` then `shoalDaily()` then `promote()`. Pike eat fish under 20% of their own weight, perch fish under 8oz, individuals or shoals. Predators grow well only with prey. Barbel don't breed. Pike can die out.
+- Angler target species (anglers who come for a particular species) are agreed for later.
 
 ## Balance notes (from simulated years, 6 swims)
 - Default prices bring in about £4–5k profit a year at about 2.5–3 stars, from about 300 visits and about 250–300 catches a year, *if the player stocks the lake* (the `stock` policy: net on day 1, then 2 Singles + 2 Doubles packs, about £3.7k). Roughly 55–60% of sessions blank.
