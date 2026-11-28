@@ -31,7 +31,7 @@ button.on{background:var(--acc);color:#1b1208}
 .seg{display:flex;gap:4px;background:rgba(0,0,0,.25);padding:4px;border-radius:14px}
 .seg button{min-width:46px;padding:0 8px;border-radius:10px}
 .grow{flex:1}
-.zoom{position:fixed;right:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px}
+.zoom{position:fixed;right:12px;bottom:calc(var(--barH,84px) + 12px);display:flex;flex-direction:column;gap:8px;z-index:2}
 .zoom button{background:var(--panel);font-size:22px;width:48px;height:48px;padding:0}
 #info{position:fixed;left:12px;bottom:calc(var(--barH,84px) + 10px);max-width:min(380px,calc(100% - 80px));background:var(--panel);border-radius:16px;padding:12px 40px 12px 14px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #info h3{margin:0 0 2px;font:700 19px/1.15 "Baloo 2",sans-serif}
@@ -99,19 +99,21 @@ button:disabled{opacity:.45;cursor:default}
 .cal .pk{position:sticky;left:0;z-index:1;background:#17261d;box-shadow:-4px 0 0 #17261d,4px 0 0 #17261d}.cal thead th:first-child{position:sticky;left:0;z-index:1;background:#17261d}
 .rqc .row2 button:not(.go){background:rgba(255,255,255,.1)}
 .cal td.rq{background:transparent;border:2px dashed rgba(255,255,255,.3);color:var(--muted)}
-.ibtn{position:fixed;right:12px;top:calc(var(--hudH,100px) + 12px);width:48px;height:48px;padding:0;background:var(--panel);display:grid;place-items:center;border-radius:14px}
+.ibtn{position:relative;margin-top:6px;width:48px;height:48px;padding:0;background:var(--panel);display:grid;place-items:center;border-radius:14px}
 .ibtn .bd{position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--acc);color:#1b1208;font:700 12px/22px Inter,sans-serif;padding:0 6px;display:none}
 .ibtn.has .bd{display:block}.ibtn.bump{animation:bump .5s}@keyframes bump{30%{transform:scale(1.18)}}
 .rqc{background:var(--panel2);border-radius:12px;padding:12px;display:grid;gap:8px}.rqc .row2{display:flex;gap:8px}.rqc .row2 button{flex:1}
 .msg{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;align-items:start;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.08)}.msg i{width:8px;height:8px;border-radius:4px;margin-top:6px;background:transparent}.msg.un i{background:var(--acc)}.msg span{display:block;font-size:12px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.ibtn.bump{animation:none}}
-#bLake{position:relative}#bLake .dot{display:none;position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:5px;background:#ff5a4a}#bLake.alert .dot{display:block}
+.tools{display:flex;gap:6px;margin-left:auto}.ib{position:relative;width:46px;min-width:46px;padding:0;display:grid;place-items:center}
+#bLake .dot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:5px;background:#ff5a4a}#bLake.alert .dot{display:block}
 #bMenu{padding:0;width:44px}
 .do{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.do b{font:700 44px/1 "Baloo 2",sans-serif}.tile .chip{color:#14211a}.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px;color:#14211a}
 .scale{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#d9473a 0 20.8%,#f2a14e 20.8% 33.3%,#f2d24e 33.3% 50%,#7fd36b 50%);margin:10px 0 4px}.scale i{position:absolute;top:-4px;width:4px;height:20px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #17261d}
 .sl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
 .fs{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:8px 10px}.fs .fbar{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.fs .fbar i{display:block;height:100%}.fs b{font-size:14px}.fs small{display:block;font-size:12px;color:var(--muted)}.fs button{min-height:40px;padding:0 12px;font-size:14px}
-@media(max-width:600px){.name{font-size:19px}.bar .grow,.hs{display:none}}
+@media(max-width:600px){.name{font-size:19px}}
+@media(max-width:520px){.tools{flex:1 1 100%;justify-content:space-between;margin-left:0}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style></head><body>
 <canvas id="map" aria-label="Isometric map of Willow Pond"></canvas>
@@ -125,19 +127,19 @@ button:disabled{opacity:.45;cursor:default}
     <div class="stat" id="clock">06:00<small>Spring · day 1 · Year 1</small></div>
   </div>
 </header>
-<button class="ibtn" id="bInbox" aria-label="Inbox"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="#f3f7f1" stroke-width="1.8"/><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="#f3f7f1" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="bd" id="ibd">0</span></button>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button class="ibtn" id="bInbox" aria-label="Inbox"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="#f3f7f1" stroke-width="1.8"/><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="#f3f7f1" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="bd" id="ibd">0</span></button></div>
 <div id="info" role="status"><button class="x" id="infoX" aria-label="Close">×</button><h3 id="infoT"></h3><p id="infoP"></p><div id="infoX2"></div></div>
 <div id="toast"></div>
 <nav class="bar" id="bar">
   <div class="seg" id="speed"><button data-sp="0" aria-label="Pause">II</button><button data-sp="1">1×</button><button data-sp="10">10×</button><button data-sp="50">50×</button></div>
-  <span class="grow"></span>
-  <button id="bBuild">Build<span class="hs"> swim · £250</span></button>
-  <button id="bStock">Stock</button>
-  <button id="bRec">Records</button>
-  <button id="bBiz">Business</button>
-  <button id="bLake">Lake<i class="dot"></i></button>
-  <button id="bMenu" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6a7.9 7.9 0 0 1 2 1.15l2.5-.9 1.7 2.95-2 1.75a8 8 0 0 1 0 2.3l2 1.75-1.7 2.95-2.5-.9a7.9 7.9 0 0 1-2 1.15l-.5 2.6h-3.4l-.5-2.6a7.9 7.9 0 0 1-2-1.15l-2.5.9-1.7-2.95 2-1.75a8 8 0 0 1 0-2.3l-2-1.75 1.7-2.95 2.5.9a7.9 7.9 0 0 1 2-1.15zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/></svg></button>
+  <div class="tools">
+  <button class="ib" id="bBuild" aria-label="Build a swim (£250)" title="Build a swim (£250)"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M4.5 3h12l3 3-3 3h-12z"/><path d="M10.5 9v12.5"/></g></svg></button>
+  <button class="ib" id="bStock" aria-label="Stock" title="Stock"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12c3.2-5 9.3-6.2 13.5-2l4.5-3.2v10.4L16 14c-4.2 4.2-10.3 3-13.5-2z"/><circle cx="7" cy="11" r=".9" fill="currentColor" stroke="none"/></svg></button>
+  <button class="ib" id="bRec" aria-label="Records" title="Records"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8V9a4 4 0 0 1-8 0z"/><path d="M8 5.5H5a3 3 0 0 0 3.2 4M16 5.5h3a3 3 0 0 1-3.2 4M12 13v4M8.5 20.5h7M10 17h4"/></svg></button>
+  <button class="ib" id="bBiz" aria-label="Business" title="Business"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20.5h16"/><path d="M7 17v-5M12 17V6.5M17 17v-8"/></svg></button>
+  <button class="ib" id="bLake" aria-label="Lake" title="Lake"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg><i class="dot"></i></button>
+  <button class="ib" id="bMenu" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19.19 10.24 L21.86 10.31 L21.86 13.69 L19.19 13.76 L18.33 15.84 L20.17 17.77 L17.77 20.17 L15.84 18.33 L13.76 19.19 L13.69 21.86 L10.31 21.86 L10.24 19.19 L8.16 18.33 L6.23 20.17 L3.83 17.77 L5.67 15.84 L4.81 13.76 L2.14 13.69 L2.14 10.31 L4.81 10.24 L5.67 8.16 L3.83 6.23 L6.23 3.83 L8.16 5.67 L10.24 4.81 L10.31 2.14 L13.69 2.14 L13.76 4.81 L15.84 5.67 L17.77 3.83 L20.17 6.23 L18.33 8.16Z"/><circle cx="12" cy="12" r="3.2"/></svg></button>
+  </div>
 </nav>
 <div class="modal sheet" id="inbox"><div class="panel" id="inPanel">
   <div class="ph"><h2>Inbox</h2><button id="inClose">Close</button></div>

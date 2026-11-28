@@ -19,8 +19,8 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
   - Weather particles, lighting, the night overlay, bivvy glows and the poacher torch are drawn in screen space.
 - **UI:**
   - Header: lake name (tap to rename), weather icon, temperatures, money (red at £0 or below), a speed icon and a fixed-width clock.
-  - Bottom bar: speed buttons (pause, 1×, 10×, 50×), Build, Stock, Records, Business, Lake and a ☰ menu.
-  - Floating inbox button with an unread badge.
+  - Bottom bar: speed buttons (pause, 1×, 10×, 50×), then icon buttons for Build (hammer), Stock (fish), Records (trophy), Business (chart), Lake (waves) and Settings (cog). On phones the icons sit on their own row.
+  - Bottom right, just above the bar: zoom in, zoom out and the inbox button (with an unread badge).
   - Each sheet (Stock, Records, Business, Lake, Inbox) has its own `render*()` function. Events from `advance()` are turned into toasts and pop-ups in `frame()`.
 - **Debug menu:** hidden from players. Tap the "Settings" title in the cog menu 7 times to unlock it (it's always shown on localhost or with `?debug` in the URL). It can trigger otter prints, an otter getting in, an otter kill, a poacher raid, a tip-off and a tree on the fence (`Sim.debug(kind)`, queued into the next `advance()` so toasts and sounds fire normally), set money, and set the year, season, day and hour (`Sim.setDate`). The unlock is saved under `fishery-tycoon-debug`. Remove it before a public release if you don't want players finding it.
 - **Debug hook:** `window.fisheryDebug = {Sim, save, carpSVG}`. It's used for testing and is only created when the page is served from `localhost` / `127.0.0.1`, so players on the published build can't use it to give themselves money.
