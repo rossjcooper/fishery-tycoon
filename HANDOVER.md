@@ -78,6 +78,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
     - Defences: a locked gate (£300, −25%), CCTV (£1,200, −50%) and a night bailiff (£40 a day, −60%, who catches poachers half the time).
     - **Live raids:** a poacher appears on the bank with a head torch for 4 game hours. The game drops to 1× and the camera pans to them. Tapping them chases them off; missing them means 1 or 2 big fish are stolen. Tip-offs also drop the game to 1×.
 - **Settings:** "Pause while menus are open" is on by default.
+- **Sound:** all procedural Web Audio (`Snd` object in the AUDIO section, no sound files). Weather beds (rain, wind, water), wildlife by season and time of day (songbirds, cuckoo, wood pigeon, ducks, tawny owl, crickets, frogs, carp crashing), a siren while poachers are on the bank, a low warning while the otter is in at night, and a per-peg bite alarm on each catch, only at 1× speed. Mute button under the zoom buttons, plus On/Off and volume in the ☰ menu; saved under `fishery-tycoon-audio`.
 - **No fixed bills:** the only running costs are feeding, staff wages, aerator power, repairs and equipment.
 
 ## Design decisions the owner made (keep these)

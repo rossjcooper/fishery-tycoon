@@ -114,7 +114,7 @@ button:disabled{opacity:.45;cursor:default}
   </div>
 </header>
 <button class="ibtn" id="bInbox" aria-label="Inbox"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="#f3f7f1" stroke-width="1.8"/><path d="M3.8 6.5l8.2 6.2 8.2-6.2" fill="none" stroke="#f3f7f1" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="bd" id="ibd">0</span></button>
-<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="bSnd" aria-label="Sound"></button></div>
 <div id="info" role="status"><button class="x" id="infoX" aria-label="Close">×</button><h3 id="infoT"></h3><p id="infoP"></p><div id="infoX2"></div></div>
 <div id="toast"></div>
 <nav class="bar" id="bar">
@@ -151,6 +151,7 @@ button:disabled{opacity:.45;cursor:default}
   <h2>Fishery office</h2>
   <p>Your progress saves automatically on this device.</p>
   <div class="tile" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span><b style="font-size:16px">Pause while menus are open</b><span>Time stops when a screen or pop-up is open, so you don't miss bookings.</span></span><div class="seg" id="setPause"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+  <div class="tile" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><span><b style="font-size:16px">Sound</b><span>Weather, wildlife, warnings and bite alarms. Bite alarms only sound at 1× speed.</span></span><div class="seg" id="setSound"><button data-v="0">Off</button><button data-v="1">On</button></div><input type="range" id="setVol" min="0" max="100" step="5" aria-label="Volume" style="flex:1 1 100%;accent-color:var(--acc)"></div>
   <button id="mLake">Rename the lake</button>
   <button id="mCentre">Centre the map</button>
   <button id="mNew" class="danger">Start a new game</button>
@@ -844,6 +845,109 @@ function draw(time){
   drawPoacherFx(time);
 }
 
+/* ================= AUDIO ================= */
+// Every sound is made with Web Audio at runtime: there are no sound files.
+const Snd=(()=>{
+  const KEYA='fishery-tycoon-audio',cfg={on:true,vol:.7};
+  try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEYA))||{})}catch(e){}
+  let ac=null,master,amb,fx,nb,L={},next={};
+  const R=(a,b)=>a+Math.random()*(b-a),persist=()=>{try{localStorage.setItem(KEYA,JSON.stringify(cfg))}catch(e){}};
+  function dest(bus,pan){if(!pan||!ac.createStereoPanner)return bus;const p=ac.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));p.connect(bus);return p}
+  // One oscillator note with an envelope. o:{type,f0,f1,t,dur,vol,att,lp,q,pan,vib:[rate,depth]}
+  function tone(bus,o){const t=o.t??ac.currentTime,d=o.dur,s=ac.createOscillator(),g=ac.createGain();s.type=o.type||'sine';
+    s.frequency.setValueAtTime(o.f0,t);if(o.f1)s.frequency.exponentialRampToValueAtTime(o.f1,t+d);
+    if(o.vib){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=o.vib[0];lg.gain.value=o.vib[1];l.connect(lg);lg.connect(s.frequency);l.start(t);l.stop(t+d+.05)}
+    const a=o.att||.01;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.vol,t+a);g.gain.setValueAtTime(o.vol,t+Math.max(a,d*.6));g.gain.linearRampToValueAtTime(0,t+d);
+    let n=s;if(o.lp){const f=ac.createBiquadFilter();f.type=o.ft||'lowpass';f.frequency.value=o.lp;f.Q.value=o.q||.7;s.connect(f);n=f}
+    n.connect(g);g.connect(dest(bus,o.pan));s.start(t);s.stop(t+d+.05)}
+  // A filtered burst of noise. o:{t,dur,vol,ft,f,f1,q,pan,att}
+  function hiss(bus,o){const t=o.t??ac.currentTime,d=o.dur,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;
+    f.type=o.ft||'bandpass';f.frequency.setValueAtTime(o.f,t);if(o.f1)f.frequency.exponentialRampToValueAtTime(o.f1,t+d);f.Q.value=o.q||1;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.vol,t+(o.att||.005));g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    s.connect(f);f.connect(g);g.connect(dest(bus,o.pan));s.start(t,Math.random()*3);s.stop(t+d+.05)}
+  function bed(filters,lfo){const s=ac.createBufferSource();s.buffer=nb;s.loop=true;let n=s,first=null;
+    for(const [type,f,q] of filters){const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q??.7;first=first||b;n.connect(b);n=b}
+    const gust=ac.createGain(),g=ac.createGain();gust.gain.value=1;g.gain.value=0;n.connect(gust);gust.connect(g);g.connect(amb);
+    if(lfo){for(const [rate,depth,target] of lfo){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=rate;lg.gain.value=depth;l.connect(lg);lg.connect(target==='f'?first.frequency:gust.gain);l.start()}}
+    s.start();return g}
+  function init(){if(ac)return;const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    try{ac=new AC()}catch(e){return}
+    master=ac.createGain();master.gain.value=cfg.on?cfg.vol:0;const comp=ac.createDynamicsCompressor();master.connect(comp);comp.connect(ac.destination);
+    amb=ac.createGain();amb.gain.value=.9;amb.connect(master);fx=ac.createGain();fx.gain.value=1;fx.connect(master);
+    const len=ac.sampleRate*4;nb=ac.createBuffer(2,len,ac.sampleRate);for(let c=0;c<2;c++){const d=nb.getChannelData(c);for(let i=0;i<len;i++)d[i]=Math.random()*2-1}
+    L.rain=bed([['highpass',900],['lowpass',7000]],[[.17,.12,'g']]);
+    L.rainLow=bed([['lowpass',480]]);
+    L.wind=bed([['bandpass',380,.9]],[[.11,220,'f'],[.07,.35,'g']]);
+    L.water=bed([['lowpass',260,.6]],[[.23,.5,'g']]);
+  }
+  function unlock(){init();if(ac&&cfg.on&&ac.state!=='running'&&!document.hidden)ac.resume().catch(()=>{})}
+  function set(on,vol){if(on!=null)cfg.on=on;if(vol!=null)cfg.vol=vol;persist();if(!ac)return;
+    master.gain.setTargetAtTime(cfg.on?cfg.vol:0,ac.currentTime,.05);if(cfg.on)unlock();else setTimeout(()=>{if(!cfg.on)ac.suspend()},200)}
+  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(cfg.on)ac.resume().catch(()=>{})});
+  addEventListener('pointerdown',unlock,{passive:true});addEventListener('keydown',unlock);
+
+  /* ---- wildlife ---- */
+  function songbird(){const t0=ac.currentTime+.05,pan=R(-.8,.8),kind=Math.random()*3|0;let t=t0;
+    if(kind===0){// robin-like: wandering high notes
+      const n=4+Math.random()*6|0;for(let i=0;i<n;i++){const f=R(2600,5200),d=R(.06,.16);tone(amb,{t,f0:f,f1:f*R(.75,1.35),dur:d,vol:.035,att:.012,pan});t+=d+R(.02,.09)}}
+    else if(kind===1){// blackbird-like: lower fluty slides
+      const n=3+Math.random()*4|0;for(let i=0;i<n;i++){const f=R(1300,2500),d=R(.12,.3);tone(amb,{t,f0:f,f1:f*R(.8,1.25),dur:d,vol:.04,att:.03,pan,vib:[R(18,30),f*.03]});t+=d+R(.03,.1)}}
+    else{// wren-like: fast trill
+      const f=R(3500,5000),n=10+Math.random()*12|0;for(let i=0;i<n;i++){tone(amb,{t,f0:f*R(.95,1.05),f1:f*.8,dur:.035,vol:.028,att:.004,pan});t+=.05}}}
+  function cuckoo(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*3|0;for(let i=0;i<n;i++){const s=t+i*.95;tone(amb,{t:s,f0:700,f1:690,dur:.22,vol:.05,att:.03,pan});tone(amb,{t:s+.3,f0:575,f1:560,dur:.32,vol:.05,att:.03,pan})}}
+  function pigeon(){const t=ac.currentTime+.05,pan=R(-.9,.9),pat=[[0,.35],[.45,.55],[1.1,.3],[1.55,.3],[1.95,.3]];for(const [o,d] of pat)tone(amb,{t:t+o,f0:430,f1:380,dur:d,vol:.05,att:.08,lp:900,pan,vib:[9,12]})}
+  function duck(){const t=ac.currentTime+.05,pan=R(-.9,.9),n=2+Math.random()*4|0;for(let i=0;i<n;i++){const s=t+i*R(.22,.32),f=R(240,300);tone(amb,{t:s,type:'sawtooth',f0:f,f1:f*.7,dur:.16,vol:.05,att:.01,lp:1100,ft:'bandpass',q:4,pan})}}
+  function owl(){const t=ac.currentTime+.05,pan=R(-.8,.8);tone(amb,{t,f0:420,f1:390,dur:.55,vol:.05,att:.08,pan});
+    const s=t+1.6;tone(amb,{t:s,f0:400,f1:410,dur:.18,vol:.03,att:.04,pan});tone(amb,{t:s+.3,f0:410,f1:380,dur:1,vol:.05,att:.1,pan,vib:[11,14]})}
+  function crickets(){const t=ac.currentTime+.05,pan=R(-.8,.8),f=R(4300,4900),n=6+Math.random()*10|0;for(let i=0;i<n;i++){const s=t+i*R(.28,.36);for(let j=0;j<3;j++)tone(amb,{t:s+j*.035,f0:f,dur:.025,vol:.018,att:.003,pan})}}
+  function frog(){const t=ac.currentTime+.05,pan=R(-.8,.8),n=1+Math.random()*3|0;for(let i=0;i<n;i++)tone(amb,{t:t+i*.4,type:'square',f0:R(110,140),f1:90,dur:.22,vol:.04,att:.02,lp:500,pan})}
+  function carp(big){const t=ac.currentTime+.02,pan=R(-.8,.8),v=big?.22:.1;hiss(amb,{t,dur:big?.9:.45,vol:v,ft:'lowpass',f:2600,f1:400,q:.5,pan,att:.01});
+    tone(amb,{t,f0:big?140:200,f1:55,dur:.3,vol:v*.8,att:.005,pan});if(big)hiss(amb,{t:t+.35,dur:.5,vol:.05,f:1800,f1:700,q:.8,pan})}
+  function plip(){const f=R(1400,3200);tone(amb,{f0:f,f1:f*.45,dur:.05,vol:.02,att:.002,pan:R(-1,1)})}
+
+  /* ---- warnings and alarms ---- */
+  function siren(n=1){const t=ac.currentTime+.02;for(let i=0;i<n;i++){const s=t+i*.6;tone(fx,{t:s,type:'square',f0:880,dur:.26,vol:.07,att:.01,lp:2200});tone(fx,{t:s+.3,type:'square',f0:660,dur:.26,vol:.07,att:.01,lp:2200})}}
+  function chime(){const t=ac.currentTime+.02;tone(fx,{t,type:'triangle',f0:988,dur:.35,vol:.12,att:.005});tone(fx,{t:t+.22,type:'triangle',f0:740,dur:.6,vol:.12,att:.005})}
+  function otterWarn(){const t=ac.currentTime+.02;tone(fx,{t,type:'triangle',f0:208,dur:.4,vol:.16,att:.03});tone(fx,{t:t+.45,type:'triangle',f0:175,dur:.6,vol:.16,att:.03})}
+  function otterCall(){const t=ac.currentTime+.02,pan=R(-.6,.6);for(let i=0;i<2;i++)tone(fx,{t:t+i*.22,f0:2600,f1:3800,dur:.14,vol:.04,att:.01,pan})}
+  function dread(){const t=ac.currentTime+.02;for(const f of [110,116.5,165])tone(fx,{t,type:'sawtooth',f0:f,f1:f*.94,dur:1.6,vol:.06,att:.05,lp:700})}
+  // Carp bite alarm: a few single bleeps, then a screaming run. Each peg has its own tone.
+  function bite(peg,pan){const f=1550+(((peg||1)-1)%6)*165;let t=ac.currentTime+.03;
+    const beep=(s,ff,d)=>tone(fx,{t:s,type:'square',f0:ff,dur:d,vol:.075,att:.003,lp:3800,pan});
+    for(let i=0;i<3;i++){beep(t,f,.07);t+=.3-i*.07}
+    const n=16+Math.random()*12|0;for(let i=0;i<n;i++){beep(t,f*(1+Math.min(i,10)*.005),.042);t+=.062}}
+
+  function due(k,lo,hi){const t=ac.currentTime;if(next[k]==null){next[k]=t+R(lo,hi);return false}if(t<next[k])return false;next[k]=t+R(lo,hi);return true}
+  // Called every frame. running = time is moving (not paused).
+  function update(running){
+    if(!ac||ac.state!=='running'||!cfg.on)return;const t=ac.currentTime,w=Env.w,rain=w.wet&&!w.snowing?w.wet:0,hh=Sim.s.min/60,si=Sim.date().si,T=w.water;
+    L.rain.gain.setTargetAtTime(rain*.3,t,1.2);L.rainLow.gain.setTargetAtTime(rain*.2,t,1.2);
+    L.wind.gain.setTargetAtTime(Math.max(0,w.wind-.06)*.5+(w.snowing?.04:0),t,1.5);L.water.gain.setTargetAtTime(.035+w.wind*.04,t,2);
+    const day=hh>=5&&hh<20.5,night=!day,dawn=hh>=5&&hh<8.5,dusk=hh>=18&&hh<21.5,wet=rain>.3;
+    if(rain&&due('plip',.06,.35)&&Math.random()<rain)plip();
+    if(day&&due('bird',1.2,4.5)&&Math.random()<[.9,.7,.4,.25][si]*(dawn?2:1)*(wet?.25:1)*(w.wind>.6?.5:1))songbird();
+    if(day&&si===0&&due('cuckoo',25,70)&&!wet&&Math.random()<.6)cuckoo();
+    if(day&&si<2&&due('pigeon',18,45)&&!wet&&Math.random()<.6)pigeon();
+    if(day&&due('duck',14,40)&&Math.random()<.6)duck();
+    if(night&&due('owl',12,35)&&Math.random()<(si>=2?.8:.45))owl();
+    if((night||dusk)&&si===1&&!wet&&T>14&&due('cricket',2.5,6))crickets();
+    if((night||dusk)&&si===0&&due('frog',3,9)&&Math.random()<.5)frog();
+    if(T>8&&due('carp',8,26)&&Math.random()<(dawn||dusk?.9:.5)*(T>14?1:.5))carp(Math.random()<.3);
+    if(running&&Sim.s.raid){if(due('raid',2.6,2.6))siren()}else delete next.raid;
+    if(running&&typeof otterA!=='undefined'&&otterA.on){if(due('otter',3.5,5))otterWarn();if(due('otterCall',4,9)&&Math.random()<.6)otterCall()}else{delete next.otter;delete next.otterCall}
+  }
+  // Called for each event that advance() returns.
+  function event(e,speed,pan){if(!ac||ac.state!=='running'||!cfg.on)return;
+    if(e.t==='catch'){if(speed===1)bite(e.a.peg,pan)}
+    else if(e.t==='raidStart'){siren(3);next.raid=ac.currentTime+3}
+    else if(e.t==='tip')chime();
+    else if(e.t==='otterSigns'||e.t==='otterIn')otterWarn();
+    else if(e.t==='otterKill'||e.t==='poached')dread();
+    else if(e.t==='poachCaught')chime();
+  }
+  return{cfg,set,update,event,unlock,test:()=>{unlock();if(ac)setTimeout(()=>bite(1,0),60)}};
+})();
+
 /* ================= UI ================= */
 const CLOUD='M9 25h15a5.5 5.5 0 0 0 .6-11A7.5 7.5 0 0 0 10.3 12 6.5 6.5 0 0 0 9 25z';
 const rays=(cx,cy,r1,r2,c)=>Array.from({length:8},(_,i)=>{const a=i*Math.PI/4;return `<line x1="${(cx+Math.cos(a)*r1).toFixed(1)}" y1="${(cy+Math.sin(a)*r1).toFixed(1)}" x2="${(cx+Math.cos(a)*r2).toFixed(1)}" y2="${(cy+Math.sin(a)*r2).toFixed(1)}" stroke="${c}" stroke-width="2" stroke-linecap="round"/>`}).join('');
@@ -1211,6 +1315,11 @@ $('infoX').onclick=()=>{sel=null;mode='look';$('info').style.display='none'};
 $('bMenu').onclick=()=>{syncSet();$('menu').classList.add('open')};
 function syncSet(){const on=Sim.s.pauseMenus!==false;document.querySelectorAll('#setPause button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===on))}
 $('setPause').onclick=e=>{const b=e.target.closest('button');if(!b)return;Sim.s.pauseMenus=b.dataset.v==='1';syncSet();save()};
+const SPK=on=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="#f3f7f1"/>${on?'<path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#f3f7f1" stroke-width="1.8" stroke-linecap="round"/>':'<path d="M16 9l5 6M21 9l-5 6" stroke="#ff7b39" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
+function syncSnd(){const on=Snd.cfg.on;document.querySelectorAll('#setSound button').forEach(b=>b.classList.toggle('on',(b.dataset.v==='1')===on));$('setVol').value=Math.round(Snd.cfg.vol*100);$('bSnd').innerHTML=SPK(on);$('bSnd').setAttribute('aria-label',on?'Mute sound':'Turn sound on')}
+$('setSound').onclick=e=>{const b=e.target.closest('button');if(!b)return;Snd.set(b.dataset.v==='1');syncSnd()};
+$('setVol').oninput=e=>{Snd.set(true,+e.target.value/100);syncSnd()};$('setVol').onchange=()=>Snd.test();
+$('bSnd').onclick=()=>{Snd.set(!Snd.cfg.on);syncSnd()};syncSnd();
 $('mClose').onclick=()=>$('menu').classList.remove('open');
 function openLake(){$('menu').classList.remove('open');$('lakeIn').value=Sim.lakeName();$('lakeDlg').classList.add('open');$('lakeIn').focus();$('lakeIn').select()}
 $('lakeName').onclick=openLake;$('mLake').onclick=openLake;
@@ -1236,6 +1345,7 @@ function frame(ts){
     if(ev.length){
       let msg=null,restock=false;
       for(const e of ev){
+        if(e.t==='catch'){const sw=Sim.s.swims.find(w=>w.peg===e.a.peg);let pan=0;if(sw){const [wx]=iso(sw.x,sw.y);pan=Math.max(-.8,Math.min(.8,((wx-cam.x)*z)/(W/2)*.8))}Snd.event(e,Sim.s.speed,pan)}else Snd.event(e,Sim.s.speed);
         if(e.t==='season'){const d=Sim.date();msg=`${d.season} has arrived · Year ${d.yr}`;restock=true}
         else if(e.t==='spawn'){msg='The carp have spawned. Net the lake to see how many young fish made it';restock=true}
         else if(e.t==='reopen')msg='Netting is finished and the lake is open again';
@@ -1269,6 +1379,7 @@ function frame(ts){
     }
     moveShadows(dt,Sim.cond().tf);moveOtter(dt);
   }
+  Snd.update(Sim.s.speed>0&&!menuPaused);
   $('bLake').classList.toggle('alert',lakeAlert());badge();tickPops(dt);Env=makeEnv();weatherFx(dt);draw(ts/1000);hud();requestAnimationFrame(frame);
 }
 if(/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))window.fisheryDebug={Sim,save,carpSVG};
