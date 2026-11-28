@@ -270,8 +270,8 @@ const PACKS=[
   {id:'singles',n:'Singles',d:'5 carp, 3–6lb. Cheap, and they grow quickly.',cost:450,count:5,lb:[3,6],pot:[20,28]},
   {id:'doubles',n:'Doubles',d:'4 carp, 10–14lb. Bigger fish for anglers straight away.',cost:1400,count:4,lb:[10,14],pot:[22,30]},
   {id:'premium',n:'Premium strain',d:'4 carp, 6–9lb, from a top farm. High growth potential.',cost:1600,count:4,lb:[6,9],pot:[28,34]},
-  {id:'silvers',n:'Silvers',d:'50 silver fish: 22 roach, 16 rudd and 12 bream. Lots of bites for anglers, and food for pike.',cost:300,mix:[['roach',22,[.2,.5]],['rudd',16,[.25,.6]],['bream',12,[2,4]]]},
-  {id:'silvers100',n:'Silvers × 100',d:'A big batch: 45 roach, 32 rudd and 23 bream.',cost:550,mix:[['roach',45,[.2,.5]],['rudd',32,[.25,.6]],['bream',23,[2,4]]]},
+  {id:'silvers',n:'Silvers',d:'50 silver fish: 22 roach, 16 rudd and 12 bream. Lots of bites for anglers, and food for pike.',cost:300,mix:[['roach',22,[.3,.45]],['rudd',16,[.35,.5]],['bream',12,[2,4]]]},
+  {id:'silvers100',n:'Silvers × 100',d:'A big batch: 45 roach, 32 rudd and 23 bream.',cost:550,mix:[['roach',45,[.3,.45]],['rudd',32,[.35,.5]],['bream',23,[2,4]]]},
   {id:'perch',n:'Perch',d:'5 perch, 1–2lb. They pick off tiny fish under 8oz.',cost:200,mix:[['perch',5,[1,2]]]},
   {id:'barbel',n:'Barbel',d:'3 barbel, 4–6lb. Hard-fighting and popular with anglers.',cost:650,mix:[['barbel',3,[4,6]]]},
   {id:'pike',n:'Pike',d:'2 pike, 6–9lb. Big predators: they eat smaller fish, small carp included.',cost:450,mix:[['pike',2,[6,9]]]}];
@@ -405,14 +405,21 @@ const Sim={
       ev.push({t:'spawn',fry});
     }
   },
-  addShoal(sp,n,lb,r,seen){const s=this.s,S=SPECIES[sp],g={id:s.nextShoal++,sp,n,lb,pot:S.pot[0]+r()*(S.pot[1]-S.pot[0]),age:lb<.1?0:Math.max(1,lb/S.adult),seen:seen?{day:s.day,n,lb:+lb.toFixed(2)}:null};s.shoals.push(g);return g},
+  addShoal(sp,n,lb,r,seen){const s=this.s,S=SPECIES[sp],g={id:s.nextShoal++,sp,n,lb,pot:S.pot[0]+r()*(S.pot[1]-S.pot[0]),age:lb<.1?0:Math.max(1,lb/S.adult),seen:seen?{day:s.day,n,lb:+lb.toFixed(2)}:null};s.shoals.push(g);this.mergeShoals();return g},
+  // Shoals of the same species within 35% of each other's weight become one shoal (weighted averages), so stocking twice gives one group.
+  mergeShoals(){const s=this.s,out=[];
+    for(const g of [...s.shoals].sort((a,b)=>a.sp.localeCompare(b.sp)||a.lb-b.lb)){const h=out.find(o=>o.sp===g.sp&&Math.abs(o.lb-g.lb)<=.35*Math.max(o.lb,g.lb));
+      if(!h){out.push(g);continue}const n=h.n+g.n,w=(a,b)=>(a*h.n+b*g.n)/n;
+      if(h.seen||g.seen){const a=h.seen||{n:0,lb:g.lb,day:g.seen.day},b=g.seen||{n:0,lb:h.lb,day:h.seen.day},sn=a.n+b.n;h.seen={day:Math.max(a.day,b.day),n:sn,lb:+(sn?(a.lb*a.n+b.lb*b.n)/sn:h.lb).toFixed(2)}}
+      h.lb=w(h.lb,g.lb);h.pot=w(h.pot,g.pot);h.age=w(h.age,g.age);h.prey=h.prey||g.prey;h.n=n}
+    s.shoals=out},
   // Grow, age and thin out the shoals. Predators only grow well when there is prey to eat.
   shoalDaily(c,r,fd){const s=this.s;
     for(const g of s.shoals){const S=SPECIES[g.sp];g.age+=1/YEAR;
       const food=S.eat?(g.prey?1.1:.3):.7+.3*fd.food;
       if(c.tf>0&&s.water.low>=4)g.lb+=.0125*S.gr*Math.pow(g.lb,2/3)*Math.max(0,1-(g.lb/g.pot)**1.5)*c.tf*food*Math.min(1,c.dens)*YS;
       const p=(.0004+(g.lb<.1?.0015:0)+(g.age>S.life?.004*(g.age-S.life):0))*YS;let k=0;for(let i=0;i<g.n;i++)if(r()<p)k++;g.n-=k}
-    s.shoals=s.shoals.filter(g=>g.n>0)},
+    s.shoals=s.shoals.filter(g=>g.n>0);this.mergeShoals()},
   // Pike eat fish under a fifth of their weight (small carp too); perch eat fish under 8oz. No messages: numbers just fall.
   predation(c,r){const s=this.s,act=.3+.7*c.tf;
     for(const g of s.shoals){const S=SPECIES[g.sp];if(!S.eat||g.n<=0)continue;const lim=S.eat==='rel'?g.lb*S.k:S.eat;g.prey=false;
@@ -1714,7 +1721,7 @@ const stockOpen=()=>$('stock').classList.contains('open');
 // Netting results: every fish in the nets, sold one by one while the lake is closed for netting.
 let netSold=0,sellPend=null;
 function renderNet(){
-  const s=Sim.s,b=$('nrBody'),open=Sim.canSellNet(),carp=[...s.fish].sort((a,c)=>c.lb-a.lb),sh=[...s.shoals].filter(g=>g.lb>=.1).sort((a,c)=>Object.keys(SPECIES).indexOf(a.sp)-Object.keys(SPECIES).indexOf(c.sp)||c.lb-a.lb);
+  Sim.mergeShoals();const s=Sim.s,b=$('nrBody'),open=Sim.canSellNet(),carp=[...s.fish].sort((a,c)=>c.lb-a.lb),sh=[...s.shoals].filter(g=>g.lb>=.1).sort((a,c)=>Object.keys(SPECIES).indexOf(a.sp)-Object.keys(SPECIES).indexOf(c.sp)||c.lb-a.lb);
   const tot=carp.reduce((a,f)=>a+f.lb,0)+sh.reduce((a,g)=>a+g.n*g.lb,0),fry=s.shoals.filter(g=>g.lb<.1).reduce((a,g)=>a+g.n,0);
   b.innerHTML=`<p class="note" style="margin-top:0">${open?`The fish are in the nets until ${hourLabel(s.closed.until)}. Anything you don't sell goes back in the lake.`:'The nets are back in, so these fish have gone back into the lake.'}</p>
 <div class="tiles" style="margin-top:8px"><div class="tile"><b>${carp.length} carp</b><span>${sh.reduce((a,g)=>a+g.n,0)} other fish · ${Math.round(tot)} lb in all</span></div><div class="tile"><b>${money(netSold)}</b><span>Sold this netting</span></div></div>

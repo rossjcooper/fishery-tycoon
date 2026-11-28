@@ -115,6 +115,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 
 ## Other species (roach, rudd, bream, perch, pike, barbel)
 - Carp stay as individual fish in `s.fish`. Other species live in shoals: `s.shoals=[{id,sp,n,lb,pot,age,seen}]`, one per stocking batch or summer spawn. Rules are in `SPECIES` (Sim); art is `SPA` and `speciesSVG(key,w,id)` (VIEW), drawn in the same cartoon style as `carpSVG`.
+- `Sim.mergeShoals()` joins shoals of the same species within 35% of each other's weight (weighted averages, `seen` counts too). It runs after stocking, after the daily shoal update and before the netting screen draws, so repeat stockings show as one row and only genuinely different year classes stay separate.
 - Packs (in `PACKS` with a `mix`): Silvers (50: 22 roach, 16 rudd, 12 bream, £300), Silvers × 100 (£550), Perch (5, £200), Barbel (3, £650), Pike (2, £450).
 - Daily: `predation()` then `shoalDaily()` (growth, natural deaths). Pike eat fish under 20% of their own weight, small carp included (removed silently from `s.fish`); perch eat fish under 8oz. Predators only grow well while there's prey. `shoalSpawn()` runs with the carp spawn in summer; barbel don't breed.
 - Shoals add to lake biomass and to the bite rate. `hook()` picks carp or a shoal by weight (`SPECIES[sp].bite` per fish). Other-species catches go in `a.catches` with `sp`, set `records.sp[sp]`, and fire a `catchSp` event (pop + bite alarm). They don't count toward carp records, carp-caught stats or blanks, but they lift reviews a little (a 10lb+ fish lifts them more).
