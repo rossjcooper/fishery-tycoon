@@ -107,6 +107,12 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - Poachers are tapped to chase them off, and the game slows to 1× when they or a tip-off appear.
 - Builds should be checked in headless Chrome or Playwright screenshots, and balance by simulating years in Node.
 
+## Netting and selling
+- Netting the lake (`Sim.net()`, £200, closes the lake for 24 hours) opens the Netting results sheet (`renderNet`/`openNet`). It lists every carp and every shoal of other species, biggest first, with sell buttons. Fry under 0.1lb are only counted.
+- Fish can only be sold while the netting closure lasts (`Sim.canSellNet()`). The Stock screen shows "See the nets and sell fish" during it. There's no selling anywhere else: the carp detail page just says what the fish would fetch.
+- Prices: carp £15/lb (`carpPrice`); other species `SPECIES[sp].ppl` per lb (`shoalPrice`), sold one at a time or the whole batch (`sellShoal`).
+- Specimens (`isSpecimen`: a named carp or one of 20lb+, or a shoal at or above `SPECIES[sp].spec`) get a Specimen badge and a confirmation dialog (`#sellDlg`) before selling.
+
 ## Other species (roach, rudd, bream, perch, pike, barbel)
 - Carp stay as individual fish in `s.fish`. Other species live in shoals: `s.shoals=[{id,sp,n,lb,pot,age,seen}]`, one per stocking batch or summer spawn. Rules are in `SPECIES` (Sim); art is `SPA` and `speciesSVG(key,w,id)` (VIEW), drawn in the same cartoon style as `carpSVG`.
 - Packs (in `PACKS` with a `mix`): Silvers (50: 22 roach, 16 rudd, 12 bream, £300), Silvers × 100 (£550), Perch (5, £200), Barbel (3, £650), Pike (2, £450).

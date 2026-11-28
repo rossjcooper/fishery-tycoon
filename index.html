@@ -135,7 +135,12 @@ button:disabled{opacity:.45;cursor:default}
 .tools{display:flex;gap:6px;margin-left:auto}.ib{position:relative;width:46px;min-width:46px;padding:0;display:grid;place-items:center}
 #bLake .dot{display:none;position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:5px;background:#ff5a4a}#bLake.alert .dot{display:block}
 #bMenu{padding:0;width:44px}
-.do{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.do b{font:700 44px/1 "Baloo 2",sans-serif}.tile .chip{color:#14211a}.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px;color:#14211a}
+.do{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.do b{font:700 44px/1 "Baloo 2",sans-serif}.tile .chip{color:#14211a}.nr{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:6px 8px 6px 4px;min-height:52px}
+.nr .n{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nr .v{display:block;font-size:13px;color:var(--muted)}
+.nr .b{display:flex;flex-direction:column;gap:4px}.nr .b button{min-height:36px;padding:0 12px;font-size:14px;white-space:nowrap;background:#132219;border:1px solid rgba(255,255,255,.12)}.nr .b button:disabled{opacity:.45}
+.spec{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#f2c14e;color:#14211a;font:700 11px Inter,sans-serif;vertical-align:1px}
+#sellDlg{z-index:5}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;font-size:13px;color:#14211a}
 .scale{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#d9473a 0 20.8%,#f2a14e 20.8% 33.3%,#f2d24e 33.3% 50%,#7fd36b 50%);margin:10px 0 4px}.scale i{position:absolute;top:-4px;width:4px;height:20px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #17261d}
 .sl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
 .fs{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border-radius:12px;padding:8px 10px}.fs .fbar{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}.fs .fbar i{display:block;height:100%}.fs b{font-size:14px}.fs small{display:block;font-size:12px;color:var(--muted)}.fs button{min-height:40px;padding:0 12px;font-size:14px}
@@ -187,6 +192,14 @@ button:disabled{opacity:.45;cursor:default}
 <div class="modal sheet" id="stock"><div class="panel" id="stockPanel">
   <div class="ph"><h2>Stock</h2><button id="sClose">Close</button></div>
   <div id="sBody"></div>
+</div></div>
+<div class="modal sheet" id="netres"><div class="panel" id="nrPanel">
+  <div class="ph"><h2>Netting results</h2><button id="nrClose">Done</button></div>
+  <div id="nrBody"></div>
+</div></div>
+<div class="modal" id="sellDlg"><div class="card">
+  <h2 id="sdT">Sell this fish?</h2><p id="sdP"></p>
+  <button id="sdYes" class="danger">Sell</button><button id="sdNo">Keep it</button>
 </div></div>
 <div class="modal" id="menu"><div class="card">
   <div class="mpane" data-pane="main">
@@ -264,12 +277,12 @@ const PACKS=[
   {id:'pike',n:'Pike',d:'2 pike, 6–9lb. Big predators: they eat smaller fish, small carp included.',cost:450,mix:[['pike',2,[6,9]]]}];
 // Non-carp species live in shoals (s.shoals): {id,sp,n,lb,pot,age,seen}. eat: prey size limit, 'rel' = fraction of own weight.
 const SPECIES={
-  roach:{n:'Roach',pot:[1.4,2.2],gr:.5,adult:.3,fec:1.4,life:10,bite:.14},
-  rudd:{n:'Rudd',pot:[1.8,2.8],gr:.5,adult:.35,fec:1.1,life:10,bite:.12},
-  bream:{n:'Bream',pot:[8,12],gr:.45,adult:2,fec:.5,life:16,bite:.45},
-  perch:{n:'Perch',pot:[2.5,4],gr:.5,adult:.4,fec:.7,life:10,bite:.35,eat:.5,rate:.06},
-  pike:{n:'Pike',pot:[16,26],gr:.6,adult:4,fec:.35,life:15,bite:.3,eat:'rel',k:.2,rate:.1},
-  barbel:{n:'Barbel',pot:[10,14],gr:.5,adult:4,fec:0,life:18,bite:.9}};
+  roach:{n:'Roach',ppl:4,spec:2,pot:[1.4,2.2],gr:.5,adult:.3,fec:1.4,life:10,bite:.14},
+  rudd:{n:'Rudd',ppl:4,spec:2.5,pot:[1.8,2.8],gr:.5,adult:.35,fec:1.1,life:10,bite:.12},
+  bream:{n:'Bream',ppl:3,spec:10,pot:[8,12],gr:.45,adult:2,fec:.5,life:16,bite:.45},
+  perch:{n:'Perch',ppl:6,spec:3,pot:[2.5,4],gr:.5,adult:.4,fec:.7,life:10,bite:.35,eat:.5,rate:.06},
+  pike:{n:'Pike',ppl:5,spec:20,pot:[16,26],gr:.6,adult:4,fec:.35,life:15,bite:.3,eat:'rel',k:.2,rate:.1},
+  barbel:{n:'Barbel',ppl:10,spec:12,pot:[10,14],gr:.5,adult:4,fec:0,life:18,bite:.9}};
 const WEATHER={
   Winter:[['Rain',.25],['Showers',.15],['Cloudy',.25],['Fog',.1],['Windy',.1],['Sunny',.15]],
   Spring:[['Showers',.3],['Rain',.1],['Cloudy',.2],['Windy',.1],['Sunny',.3]],
@@ -433,6 +446,12 @@ const Sim={
     if(s.fish.some(x=>x!==f&&x.name&&x.name.toLowerCase()===nm.toLowerCase()))return{ok:false,why:'Another carp already has that name'};
     f.name=nm;f.custom=true;return{ok:true,name:nm};
   },
+  // Netting sales: only while the fish are in the nets (the netting closure). Specimens: named carp, carp of 20lb+, or other species above SPECIES[sp].spec.
+  canSellNet(){return this.isClosed()},
+  carpPrice(f){return Math.round(f.lb*15)},
+  isSpecimen(f){return !!f.name||f.lb>=20},
+  shoalPrice(g,k=1){return Math.max(1,Math.round(k*g.lb*SPECIES[g.sp].ppl))},
+  sellShoal(id,k){const s=this.s,g=s.shoals.find(x=>x.id===id);if(!g)return 0;k=Math.min(g.n,Math.max(1,k|0));const v=this.shoalPrice(g,k);g.n-=k;if(g.seen)g.seen.n=Math.max(0,g.seen.n-k);s.shoals=s.shoals.filter(x=>x.n>0);this.pay(v,'fishSales');return v},
   sell(id){const s=this.s,f=s.fish.find(x=>x.id===id);if(!f)return 0;const v=Math.round(f.lb*15);s.fish=s.fish.filter(x=>x!==f);this.pay(v,'fishSales');return v},
   gen(seed){
     const r=rng(seed),M=[],cx=13.5,cy=12.5,ph=[r()*6.28,r()*6.28,r()*6.28],ix=cx+2.6,iy=cy-1.8;
@@ -1461,7 +1480,7 @@ function renderStock(){
 <div class="tile"><b>${big?fmtLb(seenLb(big)):'Unknown'}</b><span>Biggest${big?' known: '+esc(fishName(big)):' known carp'}</span></div>
 <div class="tile"><b>${Math.round(c.T)}° water</b><span>${activity(c)}</span></div>
 <div class="tile"><b>${sp}</b><span>Growth right now</span></div></div>
-<h4>Net the lake</h4><div class="tile" style="${closed?'border:2px solid #f2c14e':''}">${closed?`<b style="color:#f2c14e">Closed for netting</b><span>The lake reopens at ${hourLabel(s.closed.until)}. Results are in your inbox.</span>`
+<h4>Net the lake</h4><div class="tile" style="${closed?'border:2px solid #f2c14e':''}">${closed?`<b style="color:#f2c14e">Closed for netting</b><span>The lake reopens at ${hourLabel(s.closed.until)}. Results are in your inbox. Until then the fish are in the nets, so you can sell any you like.</span><button data-act="netres" class="go" style="margin-top:8px;width:100%">See the nets and sell fish</button>`
 :P?`<b style="color:#ff9a8a">Close the lake for ${NET.hours} hours?</b><span>Netting costs ${money(NET.cost)} and shows you every carp in the lake. No one can fish until ${hourLabel(P.c.until)}.</span>
 ${P.anglers.length||P.bookings.length||P.requests.length?`<ul class="note" style="margin:8px 0 0;padding-left:18px">${P.anglers.length?`<li>${P.anglers.length} angler${P.anglers.length>1?'s':''} on the bank will be sent home and refunded (${P.anglers.map(a=>esc(a.name)).join(', ')}).</li>`:''}${P.bookings.length?`<li>${P.bookings.length} booking${P.bookings.length>1?'s':''} will be cancelled: ${P.bookings.map(q=>`${esc(q.name)}, peg ${q.peg}, ${sessionLabel(q)}`).join('; ')}.</li>`:''}${P.requests.length?`<li>${P.requests.length} booking request${P.requests.length>1?'s':''} for those dates will be turned down.</li>`:''}</ul><span style="color:#ff9a8a">Cancelling on anglers hurts your reputation.</span>`:'<span>Nobody is booked in, so no one will be let down.</span>'}
 <div class="row2" style="margin-top:8px"><button data-act="netgo" class="danger" ${s.money<NET.cost?'disabled':''}>${s.money<NET.cost?'Not enough money':`Net the lake · ${money(NET.cost)}`}</button><button data-act="netcancel">Cancel</button></div>`
@@ -1496,7 +1515,7 @@ ${!f.name&&lb<LAKE.nameAt?`<p class="note" style="margin:-2px 0 10px">You can na
 <h4>Weight when seen</h4><div class="gfig"><svg id="gfig"></svg></div>
 <p class="note" style="margin-top:6px">Weighed whenever it's caught or netted. Carp lose some weight in winter and after spawning.</p>
 <h4>Captures</h4>${f.caps&&f.caps.length?`<div class="rl">${f.caps.slice().reverse().slice(0,12).map((c,i)=>`<div class="rr"><span class="k">${f.caps.length-i}</span><span><b>${esc(c.angler)}</b><span>Peg ${c.peg} · ${dayLabel(c.day)}</span></span><span class="w">${fmtLb(c.lb)}</span></div>`).join('')}</div>`:'<p class="note">Never been caught.</p>'}
-<h4>Remove from the lake</h4><button data-act="sell" data-v="${f.id}" class="${sellArm===f.id?'danger':''}" style="width:100%">${sellArm===f.id?`Tap again to sell for about ${money(v)}`:`Sell to the fish farm · about ${money(v)}`}</button>`;
+<h4>Selling</h4><p class="note">Fish can only be sold while they're in the nets. Net the lake from the Stock screen, then sell from the netting results. This carp would fetch about ${money(v)}.</p>`;
 }
 function drawGraph(f){
   const el=$('gfig');if(!el)return;const W=el.clientWidth,H=el.clientHeight,pts=[...(f.obs||[])];
@@ -1680,18 +1699,46 @@ $('sBody').onclick=e=>{
   if(a==='feed'){const was=s.feed;s.feed=+v;if(was===0&&s.feed>0&&(s.unfed||0)>=STARVE-10){Sim.msg('Your carp are being fed again.','hunger');s.unfed=0}save()}
   else if(a==='net')netArm=true;
   else if(a==='netcancel')netArm=false;
-  else if(a==='netgo'){netArm=false;const r=Sim.net();if(!r.ok)toast(r.why);else{toast(r.n?`Netted ${r.n} carp. The lake reopens in ${NET.hours} hours`:'The nets came back empty');initShadows();save()}}
+  else if(a==='netgo'){netArm=false;const r=Sim.net();if(!r.ok)toast(r.why);else{toast(r.n?`Netted ${r.n} carp. The lake reopens in ${NET.hours} hours`:'The nets came back empty');initShadows();save();openNet()}}
+  else if(a==='netres'){$('stock').classList.remove('open');netSold=0;openNet();return}
   else if(a==='buy'){const r=Sim.buy(v);toast(r.ok?(r.label?`${r.n} ${v.startsWith('silvers')?'silvers':r.label.toLowerCase()} stocked`:`${r.n} new carp stocked`):r.why);if(r.ok){initShadows();save()}}
   else if(a==='sort')sortBy=v;
   else if(a==='fish'){stockView=+v;sellArm=null;renameId=null;$('stockPanel').scrollTop=0}
   else if(a==='back'){stockView=null;sellArm=null;renameId=null}
   else if(a==='rename')renameId=+v;
   else if(a==='rncancel')renameId=null;
-  else if(a==='sell'){if(sellArm!==+v)sellArm=+v;else{const r=Sim.sell(+v);toast(`Sold for ${money(r)}`);stockView=null;sellArm=null;initShadows();save()}}
   renderStock();info();
 };
 $('sBody').onsubmit=e=>{e.preventDefault();const r=Sim.rename(+e.target.dataset.v,$('rnIn').value);if(!r.ok){toast(r.why);return}renameId=null;save();toast(`Renamed to ${r.name}`);renderStock();info()};
 const stockOpen=()=>$('stock').classList.contains('open');
+// Netting results: every fish in the nets, sold one by one while the lake is closed for netting.
+let netSold=0,sellPend=null;
+function renderNet(){
+  const s=Sim.s,b=$('nrBody'),open=Sim.canSellNet(),carp=[...s.fish].sort((a,c)=>c.lb-a.lb),sh=[...s.shoals].filter(g=>g.lb>=.1).sort((a,c)=>Object.keys(SPECIES).indexOf(a.sp)-Object.keys(SPECIES).indexOf(c.sp)||c.lb-a.lb);
+  const tot=carp.reduce((a,f)=>a+f.lb,0)+sh.reduce((a,g)=>a+g.n*g.lb,0),fry=s.shoals.filter(g=>g.lb<.1).reduce((a,g)=>a+g.n,0);
+  b.innerHTML=`<p class="note" style="margin-top:0">${open?`The fish are in the nets until ${hourLabel(s.closed.until)}. Anything you don't sell goes back in the lake.`:'The nets are back in, so these fish have gone back into the lake.'}</p>
+<div class="tiles" style="margin-top:8px"><div class="tile"><b>${carp.length} carp</b><span>${sh.reduce((a,g)=>a+g.n,0)} other fish · ${Math.round(tot)} lb in all</span></div><div class="tile"><b>${money(netSold)}</b><span>Sold this netting</span></div></div>
+<h4>Carp</h4><div class="list">${carp.map(f=>`<div class="nr">${carpSVG(f,72)}<span><span class="n">${esc(fishName(f))}${Sim.isSpecimen(f)?'<span class="spec">Specimen</span>':''}</span><span class="v">${VAR[f.var].n} · ${fmtLb(f.lb)}</span></span><span class="b"><button data-sell="c${f.id}" ${open?'':'disabled'}>Sell · ${money(Sim.carpPrice(f))}</button></span></div>`).join('')||'<p class="note">No carp in the nets.</p>'}</div>
+<h4>Other species</h4><div class="list">${sh.map(g=>{const S=SPECIES[g.sp],sp=g.lb>=S.spec;return `<div class="nr">${speciesSVG(g.sp,72,'nr'+g.id)}<span><span class="n">${S.n}${sp?'<span class="spec">Specimen</span>':''}</span><span class="v">${g.n} × ${fmtLb(g.lb)}</span></span><span class="b"><button data-sell="s${g.id}" data-k="1" ${open?'':'disabled'}>Sell 1 · ${money(Sim.shoalPrice(g))}</button>${g.n>1?`<button data-sell="s${g.id}" data-k="${g.n}" ${open?'':'disabled'}>Sell all ${g.n} · ${money(Sim.shoalPrice(g,g.n))}</button>`:''}</span></div>`}).join('')||'<p class="note">No other species in the nets.</p>'}</div>
+${fry?`<p class="note" style="margin-top:8px">Plus about ${fry} fry too small to sell.</p>`:''}
+<p class="note" style="margin-top:8px">Carp sell for £15 a pound. Specimens are what anglers come for, so selling them can cost you bookings.</p>`;
+}
+function openNet(){netSold=0;renderNet();$('netres').classList.add('open');$('nrPanel').scrollTop=0}
+function doSell(p){const s=Sim.s;let v=0,label='';
+  if(p.c!=null){const f=s.fish.find(x=>x.id===p.c);if(!f)return;label=fishName(f);v=Sim.sell(f.id)}
+  else{const g=s.shoals.find(x=>x.id===p.g);if(!g)return;label=p.k>1?`${p.k} ${SPECIES[g.sp].n.toLowerCase()}`:SPECIES[g.sp].n.toLowerCase();v=Sim.sellShoal(g.id,p.k)}
+  netSold+=v;toast(`Sold ${label} for ${money(v)}`);initShadows();save();renderNet();if(stockOpen())renderStock();info()}
+$('nrBody').onclick=e=>{const b=e.target.closest('[data-sell]');if(!b||b.disabled)return;if(!Sim.canSellNet()){toast('The nets are back in');renderNet();return}
+  const id=b.dataset.sell,s=Sim.s;let p,spec,T,P;
+  if(id[0]==='c'){const f=s.fish.find(x=>x.id===+id.slice(1));if(!f)return;p={c:f.id};spec=Sim.isSpecimen(f);T=`Sell ${fishName(f)}?`;P=`This ${fmtLb(f.lb)} ${VAR[f.var].n.toLowerCase()} is a specimen fish. Anglers come to catch fish like this, so selling it can cost you bookings and reputation. You'll get ${money(Sim.carpPrice(f))}.`}
+  else{const g=s.shoals.find(x=>x.id===+id.slice(1));if(!g)return;const k=+b.dataset.k,S=SPECIES[g.sp];p={g:g.id,k};spec=g.lb>=S.spec;T=k>1?`Sell ${k} specimen ${S.n.toLowerCase()}?`:`Sell this ${S.n.toLowerCase()}?`;P=`${k>1?'These are':'This is a'} ${fmtLb(g.lb)} specimen ${S.n.toLowerCase()}${k>1?'':''}. Anglers come to catch fish like this. You'll get ${money(Sim.shoalPrice(g,k))}.`}
+  if(!spec){doSell(p);return}
+  sellPend=p;$('sdT').textContent=T;$('sdP').textContent=P;$('sdYes').textContent=`Sell for ${money(p.c!=null?Sim.carpPrice(s.fish.find(x=>x.id===p.c)):Sim.shoalPrice(s.shoals.find(x=>x.id===p.g),p.k))}`;$('sellDlg').classList.add('open')};
+$('sdYes').onclick=()=>{$('sellDlg').classList.remove('open');if(sellPend&&Sim.canSellNet())doSell(sellPend);sellPend=null};
+$('sdNo').onclick=()=>{$('sellDlg').classList.remove('open');sellPend=null};
+$('sellDlg').onclick=e=>{if(e.target.id==='sellDlg'){$('sellDlg').classList.remove('open');sellPend=null}};
+$('nrClose').onclick=()=>$('netres').classList.remove('open');
+$('netres').onclick=e=>{if(e.target.id==='netres')$('netres').classList.remove('open')};
 $('bStock').onclick=()=>{stockView=null;sellArm=null;renameId=null;netArm=false;renderStock();$('stock').classList.add('open');$('stockPanel').scrollTop=0};
 $('sClose').onclick=()=>$('stock').classList.remove('open');
 $('stock').onclick=e=>{if(e.target.id==='stock')$('stock').classList.remove('open')};
