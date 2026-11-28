@@ -70,6 +70,7 @@ button.on{background:var(--acc);color:#1b1208}
 .tbtns button.go{background:var(--acc);color:#1b1208}.tbtns button[hidden]{display:none}
 .thint{margin:2px 0 0;text-align:center;font-size:13px;font-weight:600;color:#17261d;text-shadow:0 1px 0 rgba(255,255,255,.6)}
 .tmus{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);width:52px;height:52px;padding:0;border-radius:16px;background:rgba(18,34,24,.85);color:#f3f7f1;display:grid;place-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.bseg{flex-wrap:wrap}.bseg button{flex:1 1 auto;padding:0 10px}
 .tconf[hidden]{display:none}.tconf{box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #menu .card{max-height:calc(100dvh - 24px);overflow:auto}
 .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.dgrid button{font-size:13px;padding:0 8px}.tile .dgrid button,.drow button,#dbgDateSet{background:rgba(0,0,0,.28)}
@@ -528,7 +529,18 @@ const Sim={
       s.fish=s.fish.filter(f=>!taken.includes(f));s.rep=Math.max(0,s.rep-2*taken.length);
       this.incident(`Poachers struck overnight. Missing: ${taken.map(f=>`${fishName0(f)} (${fmtLb(f.lb)})`).join(' and ')}.`,'poach');ev.push({t:'poached',taken});
   },
-  buyAer(){const s=this.s;if(s.aer.n>=AER.max)return{ok:false,why:`You can fit ${AER.max} aerators in this lake`};if(s.money<AER.cost)return{ok:false,why:'Not enough money'};this.pay(-AER.cost,'equipment');s.aer.n++;return{ok:true}},
+  // Aerators sit on water tiles the player picks in Build mode (s.aer.pos); s.aer.n mirrors the count.
+  aerFix(){const A=this.s.aer;if(!Array.isArray(A.pos)){A.pos=[];const ws=this.map.filter(t=>t.t==='water').sort((a,b)=>b.depth-a.depth);for(const t of ws){if(A.pos.length>=A.n)break;if(A.pos.every(p=>Math.hypot(p.x-t.x,p.y-t.y)>=4))A.pos.push({x:t.x,y:t.y})}}A.n=A.pos.length},
+  aerAt(x,y){return this.s.aer.pos.find(p=>p.x===x&&p.y===y)},
+  canPlaceAer(x,y){const s=this.s,t=this.tile(x,y);
+    if(!t||t.t!=='water')return{ok:false,why:'Aerators have to go in the water'};
+    if(this.aerAt(x,y))return{ok:false,why:'There is already an aerator here'};
+    if(s.aer.pos.some(p=>Math.hypot(p.x-x,p.y-y)<2))return{ok:false,why:'Too close to another aerator'};
+    if(s.aer.pos.length>=AER.max)return{ok:false,why:`You can fit ${AER.max} aerators in this lake`};
+    if(s.money<AER.cost)return{ok:false,why:'Not enough money'};return{ok:true}},
+  placeAer(x,y){const c=this.canPlaceAer(x,y);if(!c.ok)return c;const A=this.s.aer;A.pos.push({x,y});A.n=A.pos.length;this.pay(-AER.cost,'equipment');return{ok:true}},
+  removeAer(x,y){const A=this.s.aer,p=this.aerAt(x,y);if(!p)return{ok:false,why:'Tap a swim or an aerator to remove it'};A.pos=A.pos.filter(q=>q!==p);A.n=A.pos.length;this.pay(AER.cost/2,'equipment');return{ok:true}},
+  buyAer(){const s=this.s;this.aerFix();const t=this.map.filter(t=>t.t==='water').sort((a,b)=>b.depth-a.depth).find(t=>this.canPlaceAer(t.x,t.y).ok);if(!t)return this.canPlaceAer(-1,-1).ok?{ok:false}:{ok:false,why:s.aer.pos.length>=AER.max?`You can fit ${AER.max} aerators in this lake`:'Not enough money'};return this.placeAer(t.x,t.y)},
   buySec(k){const s=this.s,it=SEC[k];if(s.sec[k])return{ok:false,why:'Already fitted'};if(s.money<it.cost)return{ok:false,why:'Not enough money'};this.pay(-it.cost,'equipment');s.sec[k]=true;return{ok:true}},
   repairCost(i){return Math.ceil((100-this.s.fence[i])*1.2)},
   repair(i){const s=this.s,c=this.repairCost(i);if(c<=0)return{ok:false,why:'Already in good shape'};if(s.money<c)return{ok:false,why:'Not enough money'};const had=s.fence.some(v=>v<FENCE_GAP);this.pay(-c,'repairs');s.fence[i]=100;
@@ -633,6 +645,8 @@ function drawTile(t,time){
     dia(wx,wy+2);ctx.fillStyle=rgb(mix([112,198,186],[20,82,112],k));ctx.fill();
     if(t.sh>.55){const a=.5+.5*Math.sin(time*1.6+t.sh*12+t.x*.7),o=(t.sh-.55)*40-8,oy=t.sh*10-5;
       ctx.strokeStyle=`rgba(255,255,255,${(.06+.22*a).toFixed(3)})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(wx-9+o,wy+2+oy);ctx.lineTo(wx+5+o,wy+2+oy);ctx.stroke()}
+    if(mode==='aer'&&Sim.canPlaceAer(t.x,t.y).ok){dia(wx,wy+2,TW-12,TH-6);ctx.fillStyle='rgba(139,224,122,.5)';ctx.fill()}
+    if(mode==='remove'&&Sim.aerAt(t.x,t.y)){dia(wx,wy+2,TW-6,TH-3);ctx.fillStyle='rgba(255,90,74,.5)';ctx.fill()}
     return;
   }
   let top=t.t==='gravel'?[188,178,154]:t.t==='path'?[198,166,114]:[104+t.sh*22,158+t.sh*20,76];
@@ -645,6 +659,7 @@ function drawTile(t,time){
   if(t.t==='grass'&&Env.litter&&t.sh>.45&&Env.snow<.4){ctx.globalAlpha=Env.litter;const lc=['#c8692a','#d9a03a','#a8461e'];for(let k=0;k<3;k++){ctx.fillStyle=lc[k];ctx.fillRect(wx-14+((t.sh*97+k*31)%28),wy-EL-5+((t.sh*53+k*17)%10),3,2)}ctx.globalAlpha=1}
   if(t.t==='gravel'&&t.sh>.4){ctx.fillStyle='rgba(90,80,60,.35)';ctx.fillRect(wx-8+t.sh*10,wy-EL-2,2,2);ctx.fillRect(wx+6-t.sh*8,wy-EL+3,2,2)}
   if(mode==='build'&&t.bank&&!Sim.swimAt(t.x,t.y)){const ok=Sim.canPlace(t.x,t.y).ok;dia(wx,wy-EL,TW-8,TH-4);ctx.fillStyle=ok?'rgba(139,224,122,.55)':'rgba(255,255,255,.18)';ctx.fill()}
+  if(mode==='remove'&&Sim.swimAt(t.x,t.y)){dia(wx,wy-EL,TW-6,TH-3);ctx.fillStyle='rgba(255,90,74,.45)';ctx.fill()}
 }
 const TREES={oak:['Oak','A big shade tree. Tree-felling arrives with the build menu.'],willow:['Weeping willow','Its trailing branches give carp cover along the bank.'],birch:['Silver birch','Light and airy. Good for wildlife.'],pine:['Scots pine','Evergreen, so it keeps its shelter all winter.'],bush:['Hawthorn','A thorny bush. Handy as a natural hedge.']};
 function treeShadow(wx,by,rx,ry){ctx.fillStyle='rgba(15,35,15,.3)';ctx.beginPath();ctx.ellipse(wx+5,by+2,rx,ry,0,0,7);ctx.fill()}
@@ -774,10 +789,8 @@ function drawSwim(sw){
   ctx.fillStyle='#1f3a2a';ctx.font='700 9px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(sw.peg,qx,qy-21);
 }
 function reeds(wx,wy,sh){ctx.strokeStyle='#4f8a3a';ctx.lineWidth=1.6;for(let i=0;i<4;i++){const ox=(i-1.5)*6+sh*4,oy=(i%2)*4-2;ctx.beginPath();ctx.moveTo(wx+ox,wy+2+oy);ctx.lineTo(wx+ox+1.5,wy-10+oy-sh*4);ctx.stroke()}}
-let aerPos=[];
-function pickAerPos(){const ws=Sim.map.filter(t=>t.t==='water').sort((a,b)=>b.depth-a.depth);aerPos=[];for(const t of ws){if(aerPos.every(p=>Math.hypot(p.x-t.x,p.y-t.y)>=4))aerPos.push(t);if(aerPos.length>=3)break}}
 function drawAerators(time){
-  const A=Sim.s.aer;for(let i=0;i<A.n&&i<aerPos.length;i++){const t=aerPos[i],[wx,wy0]=iso(t.x,t.y),wy=wy0+2;
+  const A=Sim.s.aer;for(let i=0;i<A.pos.length;i++){const t=A.pos[i],[wx,wy0]=iso(t.x,t.y),wy=wy0+2;
     if(A.on){for(let k=0;k<2;k++){const ph=((time*.8+k*.5+i*.3)%1),R=6+ph*16;ctx.strokeStyle=`rgba(235,248,255,${(.5*(1-ph)).toFixed(3)})`;ctx.lineWidth=1.2;ctx.beginPath();ctx.ellipse(wx,wy,R,R*.5,0,0,7);ctx.stroke()}
       ctx.fillStyle='rgba(240,250,255,.85)';for(let k=0;k<14;k++){const a=k/14*Math.PI*2+time*.7,ph=((time*1.6+k*.13)%1),r=ph*10,hgt=Math.sin(ph*Math.PI)*14;ctx.beginPath();ctx.arc(wx+Math.cos(a)*r,wy+Math.sin(a)*r*.5-hgt,1.3,0,7);ctx.fill()}
       ctx.fillStyle='rgba(255,255,255,.55)';ctx.beginPath();ctx.ellipse(wx,wy-10,3,9,0,0,7);ctx.fill()}
@@ -851,7 +864,7 @@ function drawPoacherFx(time){const q=poacherScreen();if(!q)return;const [sx,sy,P
   ctx.font='700 12px Inter,sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText('Tap to chase off',sx,sy-40*Math.max(.7,z))}
 let camGoal=null;
 let staticObjs=[];
-function buildObjs(){pickAerPos();fenceObjs=fencePieces();staticObjs=[];for(const t of Sim.map){if(t.tree)staticObjs.push({k:t.x+t.y,t,f:'tree'});if(t.hut)staticObjs.push({k:t.x+t.y,t,f:'hut'})}}
+function buildObjs(){Sim.aerFix();fenceObjs=fencePieces();staticObjs=[];for(const t of Sim.map){if(t.tree)staticObjs.push({k:t.x+t.y,t,f:'tree'});if(t.hut)staticObjs.push({k:t.x+t.y,t,f:'hut'})}}
 function initShadows(){
   waterTiles=Sim.map.filter(t=>t.t==='water');deepTiles=waterTiles.filter(t=>t.depth>6);
   const r=rng(Sim.s.fish.length*17+3);
@@ -1230,14 +1243,15 @@ function hud(){
   const lab=`${wx.label}${lying?', snow lying':''}. Air ${wx.air}°, water ${wx.water}°`;if($('wx').title!==lab){$('wx').title=lab;$('wx').setAttribute('aria-label',lab)}
   setText('money',money(s.money));$('money').classList.toggle('neg',s.money<=0);setText('lakeTxt',esc(Sim.lakeName()));{const o=Sim.isOpen(),el=$('openSt'),t=o?'Open':'Closed';if(el.textContent!==t){el.textContent=t;el.classList.toggle('shut',!o)}el.title=o?'Open to anglers':Sim.isClosed()?'Closed for netting':'Closed by you'}
   document.querySelectorAll('#speed button').forEach(b=>b.classList.toggle('on',+b.dataset.sp===s.speed));
-  $('bBuild').classList.toggle('on',mode==='build'||mode==='remove');
+  $('bBuild').classList.toggle('on',mode==='build'||mode==='aer'||mode==='remove');
 }
 function info(){
   const s=Sim.s,el=$('info');let T,P;
   let extra='';
-  if(mode==='build'||mode==='remove'){extra=`<div class="seg" style="margin-top:8px"><button data-im="build" class="${mode==='build'?'on':''}">Place</button><button data-im="remove" class="${mode==='remove'?'on':''}">Remove</button><button data-im="look">Done</button></div>`;
-    if(mode==='build'){T='Build a swim';P=`Tap a green spot on the bank. £${SWIM_COST} each · ${s.swims.length} of ${MAX_SWIMS} built.`}
-    else{T='Remove a swim';P=`Tap a swim to take it out. You get £${SWIM_COST/2} back.`}}
+  if(mode==='build'||mode==='aer'||mode==='remove'){extra=`<div class="seg bseg" style="margin-top:8px"><button data-im="build" class="${mode==='build'?'on':''}">Swim</button><button data-im="aer" class="${mode==='aer'?'on':''}">Aerator</button><button data-im="remove" class="${mode==='remove'?'on':''}">Demolish</button><button data-im="look">Done</button></div>`;
+    if(mode==='build'){T='Build a swim';P=`Tap a green spot on the bank. ${money(SWIM_COST)} each · ${s.swims.length} of ${MAX_SWIMS} built.`}
+    else if(mode==='aer'){T='Place an aerator';P=`Tap a green spot on the lake. ${money(AER.cost)} each · ${s.aer.pos.length} of ${AER.max} fitted. Set when they run on the Lake screen.`}
+    else{T='Demolish';P=`Tap a swim or an aerator (shown in red) to remove it. You get half the cost back: ${money(SWIM_COST/2)} for a swim, ${money(AER.cost/2)} for an aerator.`}}
   else if(!sel){const t=Sim.totals(),big=biggest(),kn=Sim.known().length;T=Sim.lakeName();P=`${Sim.isClosed()?`Closed for netting until ${hourLabel(s.closed.until)}. `:''}${kn?`${kn} carp you know about, the biggest is ${fishName(big)} at ${fmtLb(seenLb(big))}`:'You don\'t know what carp are in here yet. Net the lake in Stock'}. ${s.anglers.length} angler${s.anglers.length===1?'':'s'} on the bank · ${s.swims.length} of ${MAX_SWIMS} swims built · reputation ${stars(s.rep).toFixed(1)}★.${s.swims.length?'':' Build swims so anglers can visit.'}`}
   else{const t=sel,w=Sim.swimAt(t.x,t.y);
     if(w){const a=Sim.anglerAt(w.peg),dep=`Fishing into about ${Sim.fishingDepth(t.x,t.y).toFixed(1)} ft.`;
@@ -1436,7 +1450,7 @@ function renderLake(){
     <div class="tiles" style="margin-top:8px"><div class="tile"><b>${w.water}°</b><span>Water${w.heat>2?' · heatwave':''}</span></div><div class="tile"><b>${Math.min(...W.hist.slice(-24),W.do).toFixed(1)}</b><span>Lowest in the last 24 hours</span></div><div class="tile"><b>${alg}</b><span>Algae</span></div><div class="tile"><b>${w.wind>.6?'Windy':w.wind>.3?'Breezy':'Still'}</b><span>Wind mixes in oxygen</span></div></div>
     <h4>Last 48 hours</h4><div class="gfig" style="height:150px"><svg id="dofig"></svg></div>
     <h4>Aerators</h4><div class="tile"><b>${S.aer.n} of ${AER.max} fitted${S.aer.n?` · ${S.aer.on?'running':'off'}`:''}</b><span>Aerators push oxygen into the water. Auto runs them at night in warm weather and whenever oxygen drops below 6. Each costs ${money(AER.run)} an hour while running.</span>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${S.aer.n<AER.max?`<button data-act="buyAer" class="go">Buy an aerator · ${money(AER.cost)}</button>`:''}${S.aer.n?seg('aerMode',S.aer.mode,[['off','Off'],['auto','Auto'],['on','On']]):''}</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${S.aer.n<AER.max?`<button data-act="placeAer" class="go">Place an aerator · ${money(AER.cost)}</button>`:''}${S.aer.n?seg('aerMode',S.aer.mode,[['off','Off'],['auto','Auto'],['on','On']]):''}</div></div>
     <p class="note" style="margin-top:10px">Oxygen drops overnight and is lowest just before dawn. Heatwaves, still air, algae blooms and lots of fish make it worse. Heavy feeding also feeds the algae. Below 4 the carp stop feeding and below 2.5 they start to die, the biggest first.</p>`;
   }else if(lakeTab==='fence'){
     const O=S.otter,tot=S.fence.reduce((t,v,i)=>t+Sim.repairCost(i),0),gaps=S.fence.filter(v=>v<FENCE_GAP).length;
@@ -1466,7 +1480,7 @@ $('lkBody').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;cons
   else if(a==='shutno')shutArm=false;
   else if(a==='shutgo'){shutArm=false;r=Sim.shut();toast(r.ok?'The lake is closed':r.why)}
   else if(a==='reopen'){shutArm=false;Sim.reopen();toast('The lake is open again')}
-  else if(a==='buyAer'){r=Sim.buyAer();toast(r.ok?'Aerator fitted':r.why)}
+  else if(a==='placeAer'){$('lake').classList.remove('open');mode='aer';sel=null;info();return}
   else if(a==='aerMode')S.aer.mode=b.dataset.v;
   else if(a==='rep'){r=Sim.repair(+b.dataset.v);toast(r.ok?`Fence repaired · ${money(r.c)}`:r.why)}
   else if(a==='repairAll'){let t=0;for(let i=0;i<16;i++){const q=Sim.repair(i);if(q.ok)t+=q.c}toast(t?`Fence repaired · ${money(t)}`:'Not enough money')}
@@ -1560,7 +1574,9 @@ function pick(sx,sy){
 function tap(t){
   if(!t)return;
   if(mode==='build'){const r=Sim.place(t.x,t.y);if(r.ok){toast(`Swim ${r.peg} built`);Snd.build();save();if(Sim.s.swims.length>=MAX_SWIMS)mode='look'}else toast(r.why)}
-  else if(mode==='remove'){const r=Sim.remove(t.x,t.y);if(r.ok){toast(`Swim ${r.w.peg} removed · ${money(SWIM_COST/2)} back`);Snd.demolish();save()}else toast(r.why)}
+  else if(mode==='aer'){const r=Sim.placeAer(t.x,t.y);if(r.ok){toast(`Aerator fitted · ${Sim.s.aer.pos.length} of ${AER.max}`);Snd.build();save();if(Sim.s.aer.pos.length>=AER.max)mode='build'}else toast(r.why)}
+  else if(mode==='remove'){if(Sim.aerAt(t.x,t.y)){const r=Sim.removeAer(t.x,t.y);if(r.ok){toast(`Aerator removed · ${money(AER.cost/2)} back`);Snd.demolish();save()}}
+    else{const r=Sim.remove(t.x,t.y);if(r.ok){toast(`Swim ${r.w.peg} removed · ${money(SWIM_COST/2)} back`);Snd.demolish();save()}else toast(r.why==='Tap a swim to remove it'?'Tap a swim or an aerator to remove it':r.why)}}
   else sel=(sel&&sel.x===t.x&&sel.y===t.y)?null:t;
   info();
 }
