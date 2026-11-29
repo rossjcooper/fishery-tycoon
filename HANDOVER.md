@@ -39,7 +39,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 - **Fish:**
   - Every fish is an individual with variety, sex, age, weight, growth potential, health and wariness.
   - Growth depends on water temperature, feeding, stocking density and health. Fish lose weight in winter, and spawning in summer costs them weight but adds young fish.
-  - Carp over 22lb get an automatic name, and the player can rename them.
+  - Every fish gets an automatic name once seen at its specimen weight (`SPECIES[sp].nameAt` equals `spec`: carp 20lb, pike 20lb, barbel 12lb, bream 10lb, perch 3lb, rudd 2lb 8oz, roach 2lb), and the player can rename it.
   - Each fish has an SVG portrait (anatomically drawn carp, a different look for each variety), a weight graph (weighed every 10 days) and a capture history.
   - On the map, fish show as top-down carp shadows with smoothly swishing tails.
 - **Hidden stock and netting:**
@@ -47,7 +47,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
   - A fish becomes known when it's caught (catch reports), when the player stocks it, or when the lake is netted. Fry born in the lake are unknown until then, and the spawn toast no longer says how many survived.
   - **Net the lake** (Stock screen): £200 (ledger category "Netting") and the lake closes for 24 hours from now (`s.closed={from,until}` in absolute hours). Before confirming, the card lists who'll be hit: anglers on the bank are sent home with a refund (−1 rep each), bookings overlapping the closure are cancelled (−0.5 rep each), and requests for those dates are turned down. During the closure no requests are generated for it, there are no walk-ins, and `accept` refuses dates that overlap it. Netting stresses the fish a little (+0.25 wariness, −1% health). Results go to the inbox and every fish is marked as seen.
   - The Stock screen shows only known fish, at their last-seen weight with "Netted/Caught/Stocked N days ago". The stocking meter and the map's info panel use known fish only. The map shows shadows for a random ~60% of the fish, so it hints at the stock without counting it.
-  - Carp are only named (auto or by the player) once they've been *seen* at 22lb or more, so an unseen big fish stays unnamed (and doesn't raise poaching risk) until it's caught or netted.
+  - Carp are only named (auto or by the player) once they've been *seen* at their specimen weight or more, so an unseen big fish stays unnamed (and doesn't raise poaching risk) until it's caught or netted.
   - New games start with 7 to 10 carp (random per game via `s.stockSeed`; the map seed stays fixed). At most one is over 22lb (60% of games have one); the rest are 2 to 21lb.
 - **Feeding:**
 

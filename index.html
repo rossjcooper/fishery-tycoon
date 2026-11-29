@@ -310,10 +310,10 @@ const PACKS=[
   {id:'pike',n:'Pike',d:'2 pike, 6–9lb. Big predators: they eat smaller fish, small carp included.',cost:450,mix:[['pike',2,[6,9]]]}];
 // Every species is handled the same way. Fish at or above SPECIES[sp].track are individuals in s.fish (with f.sp);
 // smaller ones (fry, silvers) live in bulk shoals in s.shoals {id,sp,n,lb,pot,age,seen} and are promoted once they reach track.
-// spec = specimen weight, nameAt = weight a fish gets a name, ppl = sale price per lb, bite = how readily each fish takes a bait,
+// spec = specimen weight, nameAt = weight a fish gets a name (always the specimen weight), ppl = sale price per lb, bite = how readily each fish takes a bait,
 // eat = predator prey limit (lb, or 'rel' = k × own weight), mort = background yearly-ish death rate, fec = spawn rate (carp use their own rule).
 const SPECIES={
-  carp:{n:'Carp',ppl:15,spec:20,nameAt:22,track:2,pot:[18,30],gr:1,adult:5,fec:0,life:28,mort:0,bite:1},
+  carp:{n:'Carp',ppl:15,spec:20,nameAt:20,track:2,pot:[18,30],gr:1,adult:5,fec:0,life:28,mort:0,bite:1},
   roach:{n:'Roach',ppl:4,spec:2,nameAt:2,track:.75,pot:[1.4,2.2],gr:.5,adult:.3,fec:1.4,life:10,mort:.0004,bite:.14},
   rudd:{n:'Rudd',ppl:4,spec:2.5,nameAt:2.5,track:.9,pot:[1.8,2.8],gr:.5,adult:.35,fec:1.1,life:10,mort:.0004,bite:.12},
   bream:{n:'Bream',ppl:3,spec:10,nameAt:10,track:3,pot:[8,12],gr:.45,adult:2,fec:.5,life:16,mort:.0004,bite:.45},
