@@ -116,7 +116,8 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 
 ## Records and the record popup
 - Each species has its own lake record in `records.sp[sp]`. `records.big` is the heaviest fish of any species (the Records hero), `records.vars` the carp variety records, `records.top` the top 30 across species (the Top 10 has a species filter), `records.log` the catch log.
-- Catching a new species record that's at least half the specimen weight (`notable`) opens the record popup (`#recDlg`, `recordPopup(e)`, queued in `recQ`) with the fish's art, weight, angler and a line about the old record: first record for the species, the same fish caught heavier, or the old record it beat. Smaller species records are only a toast. This is meant to feel like a big positive moment; keep it.
+- Catching a new species record that's at least half the specimen weight (`notable`) opens the full-screen record screen (`#recDlg`, `recordPopup(e)`, queued in `recQ`): species, a big picture of the fish, its weight, its name if it has one, a facts grid (species or carp variety, weight, name, who caught it, peg, date) and a line about the old record. The game is always paused while it's open (`recQ.length>0`), whatever the pause-in-menus setting. Smaller species records are only a toast. This is meant to feel like a big positive moment; keep it.
+- Debug menu: "Lake record screen" buttons show it for the biggest fish in the lake or a pike, without changing any records.
 
 ## Stock screen layout
 - Top tiles (specimens and the biggest fish), then a "Buy fish from the farm" button that opens the Fish farm sheet (`#shop`, `renderShop`) with packs grouped by species.
