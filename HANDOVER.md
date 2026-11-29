@@ -98,7 +98,7 @@ The owner plans to host it on GitHub Pages in a public repo called `fishery-tyco
 
 ## Design decisions the owner made (keep these)
 - Seasons last 30 days.
-- The speeds are pause, 1×, 10× and 50×. A 3× speed was removed.
+- The speeds are pause, 1×, 10× and 50×. A 3× speed was removed. The speed buttons show the same pause, play and fast-forward icons as the speed status icon by the clock (`speedIcon(sp,"currentColor")`).
 - Weather is shown as icons, not text. Money sits at the top right, with the time and date underneath, and the date has no "of 30".
 - Lakes can be renamed, and there's no subheading under the lake name.
 - Auto-accepting bookings is a paid feature (the receptionist). Requests must be accepted one at a time.
